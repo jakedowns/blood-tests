@@ -11,7 +11,7 @@ A particle liquid simulation written in Blood, compiled to WebAssembly, driven b
 - Blood source: `bad-apple-liquid/main.blood` (`bad_apple.wasm` also committed)
 - Video: `bad-apple.mp4`
 
-Renderers: WebGL2, WebGPU (when the browser exposes `navigator.gpu`), and a Canvas2D fallback. Themes: auto light/dark plus manual override. Looks: blood red / liquid chrome. Playback has play/pause, seek slider, loop (on by default), and restart.
+Renderers: WebGL2, WebGPU (when the browser exposes `navigator.gpu`), and a Canvas2D fallback. Themes: auto light/dark plus manual override. Looks: blood red / liquid chrome. Playback has play/pause, seek slider, loop (on by default), restart, and sound off by default. The meta line shows an fps meter and a small rolling frame-time graph.
 
 Local preview from the repo root:
 

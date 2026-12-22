@@ -93,6 +93,8 @@ body[data-look="chrome"] .btn.primary { background: var(--steel); }
 select { font: inherit; font-size: 11px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--select-bg); color: var(--ink); }
 .spacer { flex: 1; }
 .status { font-size: 11px; color: rgba(var(--ink-rgb),.55); white-space: nowrap; }
+#fps { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.frame-graph { display: inline-block; vertical-align: middle; width: 120px; height: 26px; margin: 0 2px; border: 1px solid var(--line); border-radius: 6px; background: rgba(var(--ink-rgb),.04); }
 .sliders { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 18px; }
 .slider { display: grid; gap: 6px; font-size: 11px; color: rgba(var(--ink-rgb),.68); }
 .slider > span { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
@@ -131,7 +133,7 @@ try {
   </header>
   <div class="stage" id="stage">
     <canvas id="liquid" aria-label="A liquid simulation written in Blood, driven by bad apple"></canvas>
-    <video id="source" class="preview" src="../bad-apple.mp4" playsinline loop preload="auto"></video>
+    <video id="source" class="preview" src="../bad-apple.mp4" playsinline loop muted preload="auto"></video>
     <button class="start" id="startBtn" type="button">▶ play bad apple</button>
     <div class="msg" id="msg" hidden></div>
   </div>
@@ -139,7 +141,7 @@ try {
     <div class="seek-row">
       <button id="playBtn" class="btn primary" type="button">▶ play</button>
       <button id="restartBtn" class="btn" type="button">↺ restart</button>
-      <button id="muteBtn" class="btn" type="button">sound: on</button>
+      <button id="muteBtn" class="btn" type="button">sound: off</button>
       <input id="seek" type="range" min="0" max="1" step="0.01" value="0" aria-label="Seek video time" disabled>
       <span id="timeLabel" class="time-label">0:00 / 0:00</span>
       <label class="check"><input id="loopChk" type="checkbox" checked> loop</label>
@@ -181,7 +183,7 @@ try {
     </div>
   </section>
   <div class="meta">
-    <span><b id="particlesNow">900</b> active particles · <b id="framesize">—</b> wasm · <span id="wasmtime">warm up</span> · <span id="backend">…</span></span>
+    <span><b id="particlesNow">900</b> active particles · <b id="framesize">—</b> wasm · <span id="wasmtime">warm up</span> · <span id="fps">— fps</span> <canvas id="frameGraph" class="frame-graph" width="240" height="56" title="Rolling frame time, last ~2 s (0–50 ms)" aria-label="Rolling frame time graph"></canvas> · <span id="backend">…</span></span>
     <span class="hint">move to stir · click to splash · hold to pull</span>
   </div>
   <footer>
@@ -1010,6 +1012,8 @@ fn fs(@builtin(position) pos: vec4f) -> @location(0) vec4f {
   let videoAltTried = false;
   let tainted = false;
   let videoFramePending = true;
+  video.muted = true;
+  muteBtn.textContent = "sound: off";
 
   function promptLoad(text) {
     msg.hidden = false;
@@ -1190,10 +1194,67 @@ fn fs(@builtin(position) pos: vec4f) -> @location(0) vec4f {
 
   let last = 0, time = 0, frames = 0, ema = 0;
   const wasmtime = document.getElementById("wasmtime");
+  const fpsEl = document.getElementById("fps");
+  const graphCanvas = document.getElementById("frameGraph");
+  const graphCtx = graphCanvas ? graphCanvas.getContext("2d") : null;
+  const graphTimes = new Float32Array(120);
+  graphTimes.fill(16.7);
+  let emaFrameMs = 0;
+  function graphColor() {
+    const chrome = document.body.dataset.look === "chrome";
+    const dark = document.body.dataset.theme === "dark";
+    if (chrome) return dark ? "#a8bfd4" : "#465768";
+    return dark ? "#ff3348" : "#c8102e";
+  }
+  function drawFrameGraph() {
+    if (!graphCtx) return;
+    const w = graphCanvas.width, h = graphCanvas.height, maxMs = 50;
+    graphCtx.clearRect(0, 0, w, h);
+    const color = graphColor();
+    const yRef = h - (16.7 / maxMs) * (h - 6) - 3;
+    graphCtx.globalAlpha = 0.25;
+    graphCtx.strokeStyle = color;
+    graphCtx.lineWidth = 1.5;
+    graphCtx.beginPath();
+    graphCtx.moveTo(0, yRef);
+    graphCtx.lineTo(w, yRef);
+    graphCtx.stroke();
+    graphCtx.globalAlpha = 0.18;
+    graphCtx.fillStyle = color;
+    graphCtx.beginPath();
+    graphCtx.moveTo(0, h);
+    for (let i = 0; i < 120; i++) {
+      const ms = Math.min(maxMs, graphTimes[i]);
+      const x = (i / 119) * w;
+      const y = h - (ms / maxMs) * (h - 6) - 3;
+      graphCtx.lineTo(x, y);
+    }
+    graphCtx.lineTo(w, h);
+    graphCtx.closePath();
+    graphCtx.fill();
+    graphCtx.globalAlpha = 1;
+    graphCtx.strokeStyle = color;
+    graphCtx.lineWidth = 2.5;
+    graphCtx.beginPath();
+    for (let i = 0; i < 120; i++) {
+      const ms = Math.min(maxMs, graphTimes[i]);
+      const x = (i / 119) * w;
+      const y = h - (ms / maxMs) * (h - 6) - 3;
+      if (i === 0) graphCtx.moveTo(x, y); else graphCtx.lineTo(x, y);
+    }
+    graphCtx.stroke();
+  }
 
   function frame(now) {
     const rawDt = last === 0 ? 0.016 : (now - last) / 1000;
     last = now;
+    if (rawDt > 0 && rawDt < 0.25) {
+      const frameMs = rawDt * 1000;
+      emaFrameMs = emaFrameMs === 0 ? frameMs : emaFrameMs * 0.9 + frameMs * 0.1;
+      graphTimes.copyWithin(0, 1);
+      graphTimes[119] = frameMs;
+      drawFrameGraph();
+    }
     const dt = Math.min(Math.max(rawDt, 0.0005), 0.022);
     time += dt;
 
@@ -1218,6 +1279,7 @@ fn fs(@builtin(position) pos: vec4f) -> @location(0) vec4f {
     ema = ema === 0 ? (t1 - t0) : ema * 0.92 + (t1 - t0) * 0.08;
     if (++frames % 20 === 0) {
       wasmtime.textContent = ema.toFixed(2) + " ms/frame in wasm";
+      fpsEl.textContent = emaFrameMs > 0 ? (1000 / emaFrameMs).toFixed(0) + " fps" : "— fps";
       const t = video.currentTime;
       const mm = Math.floor(t / 60);
       const ss = Math.floor(t % 60);
