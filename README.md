@@ -1,0 +1,21 @@
+# blood-tests
+
+Small Blood language demos.
+
+## bad-apple-liquid
+
+A particle liquid simulation written in Blood, compiled to WebAssembly, driven by `bad-apple.mp4` through rolling luminance / optical-flow density analysis.
+
+- Live (GitHub Pages): https://jakedowns.github.io/blood-tests/bad-apple-liquid/index.html
+- Page source: `bad-apple-liquid/index.html` (wasm embedded)
+- Blood source: `bad-apple-liquid/main.blood` (`bad_apple.wasm` also committed)
+- Video: `bad-apple.mp4`
+
+Renderers: WebGL2, WebGPU (when the browser exposes `navigator.gpu`), and a Canvas2D fallback. Themes: auto light/dark plus manual override. Looks: blood red / liquid chrome. Playback has play/pause, seek slider, loop (on by default), and restart.
+
+Local preview from the repo root:
+
+```sh
+python3 -m http.server 8000
+# open http://localhost:8000/bad-apple-liquid/index.html
+```

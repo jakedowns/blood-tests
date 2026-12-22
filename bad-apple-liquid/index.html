@@ -1,0 +1,1235 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blood · bad apple liquid demo</title>
+<style>
+:root {
+  color-scheme: light;
+  --paper:#f3eee5; --ink:#171310; --ink-rgb:23,19,16;
+  --crimson:#c8102e; --steel:#465768;
+  --line:rgba(23,19,16,.14);
+  --panel:rgba(255,255,255,.45);
+  --panel-soft:rgba(255,255,255,.35);
+  --btn-bg:rgba(255,255,255,.65);
+  --btn-hover:#fff;
+  --select-bg:rgba(255,255,255,.7);
+  --stage-bg:#ebe4d8;
+  --stage-shadow:0 1px 0 rgba(255,255,255,.7) inset, 0 18px 50px -22px rgba(40,15,10,.45), 0 0 0 1px var(--line);
+  --msg-bg:rgba(243,238,229,.94);
+  --accent-text:#fff8f1;
+  --primary-shadow:0 12px 32px -10px rgba(160,10,30,.55);
+  --preview-shadow:0 8px 24px rgba(23,19,16,.28);
+}
+body[data-theme="dark"] {
+  color-scheme: dark;
+  --paper:#14110f; --ink:#f2ece2; --ink-rgb:242,236,226;
+  --crimson:#ff3348; --steel:#a8bfd4;
+  --line:rgba(242,236,226,.16);
+  --panel:rgba(255,255,255,.055);
+  --panel-soft:rgba(255,255,255,.04);
+  --btn-bg:rgba(255,255,255,.08);
+  --btn-hover:rgba(255,255,255,.14);
+  --select-bg:rgba(255,255,255,.08);
+  --stage-bg:#1b1715;
+  --stage-shadow:0 1px 0 rgba(255,255,255,.06) inset, 0 22px 55px -22px rgba(0,0,0,.75), 0 0 0 1px var(--line);
+  --msg-bg:rgba(20,17,15,.94);
+  --accent-text:#1a0d0d;
+  --primary-shadow:0 12px 32px -10px rgba(0,0,0,.65);
+  --preview-shadow:0 8px 24px rgba(0,0,0,.5);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; min-height: 100%; }
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  display: flex; flex-direction: column; align-items: center;
+  padding: clamp(16px, 4vw, 44px) clamp(14px, 4vw, 40px);
+  transition: background .25s ease, color .25s ease;
+}
+main { width: min(100%, 1060px); display: grid; gap: 16px; }
+header { display: grid; gap: 10px; }
+.topline { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+.top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.theme-btn { appearance: none; border: 1px solid var(--line); background: var(--panel); color: var(--ink); font: inherit; font-size: 11px; padding: 6px 11px; border-radius: 999px; cursor: pointer; white-space: nowrap; transition: background .18s, color .18s; }
+.theme-btn:hover { background: var(--btn-hover); }
+.kicker { font-size: 12px; letter-spacing: .16em; text-transform: uppercase; color: var(--crimson); transition: color .2s; }
+body[data-look="chrome"] .kicker, body[data-look="chrome"] .hint { color: var(--steel); }
+.switch { display: inline-flex; padding: 3px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); }
+.switch button { appearance: none; border: 0; background: transparent; color: rgba(var(--ink-rgb),.58); font: inherit; font-size: 11px; letter-spacing: .03em; padding: 6px 11px; border-radius: 999px; cursor: pointer; transition: background .18s, color .18s; white-space: nowrap; }
+.switch button:hover { color: var(--ink); }
+.switch button[aria-pressed="true"] { background: var(--crimson); color: var(--accent-text); }
+body[data-look="chrome"] .switch button[aria-pressed="true"] { background: var(--steel); color: var(--accent-text); }
+h1 { margin: 0; font-family: Georgia, 'Times New Roman', serif; font-weight: 600; font-size: clamp(34px, 5.4vw, 62px); line-height: .95; letter-spacing: -.03em; }
+p { margin: 0; line-height: 1.5; }
+.lead { max-width: 72ch; color: rgba(var(--ink-rgb),.78); font-size: clamp(12px, 1.4vw, 14px); }
+.stage { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 18px; overflow: hidden; background: var(--stage-bg); box-shadow: var(--stage-shadow); transition: background .25s ease; }
+canvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+.preview { position: absolute; right: 12px; bottom: 12px; width: clamp(110px, 22%, 200px); aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px; border: 1px solid rgba(255,255,255,.4); box-shadow: var(--preview-shadow); background: #111; pointer-events: none; opacity: .94; }
+.start { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); appearance: none; border: 0; border-radius: 999px; padding: 13px 20px; font: inherit; font-size: 13px; font-weight: 600; letter-spacing: .02em; background: var(--crimson); color: var(--accent-text); cursor: pointer; box-shadow: var(--primary-shadow); transition: background .2s, transform .15s; }
+.start:hover { transform: translate(-50%, -50%) scale(1.03); }
+body[data-look="chrome"] .start { background: var(--steel); }
+.stage .msg { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 28px; font-size: 13px; line-height: 1.6; color: rgba(var(--ink-rgb),.78); background: var(--msg-bg); }
+.controls { display: grid; gap: 12px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel-soft); transition: background .25s ease, border-color .25s ease; }
+.control-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; }
+.seek-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 11px; }
+#seek { flex: 1 1 220px; min-width: 140px; accent-color: var(--crimson); }
+body[data-look="chrome"] #seek { accent-color: var(--steel); }
+.time-label { color: rgba(var(--ink-rgb),.62); font-variant-numeric: tabular-nums; min-width: 88px; text-align: right; }
+.check { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; color: rgba(var(--ink-rgb),.72); white-space: nowrap; }
+.check input { accent-color: var(--crimson); margin: 0; }
+body[data-look="chrome"] .check input { accent-color: var(--steel); }
+#seek:disabled { opacity: .35; }
+.btn { appearance: none; border: 1px solid var(--line); background: var(--btn-bg); color: var(--ink); font: inherit; font-size: 11px; padding: 7px 11px; border-radius: 9px; cursor: pointer; white-space: nowrap; transition: background .15s, border-color .15s; }
+.btn:hover { background: var(--btn-hover); }
+.btn.primary { background: var(--crimson); border-color: transparent; color: var(--accent-text); }
+.btn[aria-pressed="true"]:not(.primary) { border-color: var(--crimson); color: var(--crimson); }
+body[data-look="chrome"] .btn[aria-pressed="true"]:not(.primary) { border-color: var(--steel); color: var(--steel); }
+body[data-look="chrome"] .btn.primary { background: var(--steel); }
+.select-wrap { display: inline-flex; align-items: center; gap: 6px; color: rgba(var(--ink-rgb),.62); font-size: 11px; }
+select { font: inherit; font-size: 11px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--select-bg); color: var(--ink); }
+.spacer { flex: 1; }
+.status { font-size: 11px; color: rgba(var(--ink-rgb),.55); white-space: nowrap; }
+.sliders { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 18px; }
+.slider { display: grid; gap: 6px; font-size: 11px; color: rgba(var(--ink-rgb),.68); }
+.slider > span { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.slider b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+input[type="range"] { width: 100%; accent-color: var(--crimson); margin: 0; height: 18px; }
+body[data-look="chrome"] input[type="range"] { accent-color: var(--steel); }
+.meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 18px; font-size: 11px; color: rgba(var(--ink-rgb),.55); }
+.meta b { color: var(--ink); font-weight: 600; }
+.hint { color: var(--crimson); transition: color .2s; }
+footer { margin-top: 2px; font-size: 11px; color: rgba(var(--ink-rgb),.48); display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: center; }
+footer a, .file-btn { color: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+</style>
+</head>
+<body data-look="red">
+<script>
+try {
+  const savedTheme = localStorage.getItem("bad-apple-theme") || "auto";
+  const sysDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+  document.body.dataset.theme = (savedTheme === "dark" || (savedTheme === "auto" && sysDark)) ? "dark" : "light";
+} catch {}
+</script>
+<main>
+  <header>
+    <div class="topline">
+      <div class="kicker">WebAssembly · bad-apple.mp4</div>
+      <div class="top-actions">
+        <button id="themeBtn" class="theme-btn" type="button" title="cycle theme: auto / light / dark">theme: auto</button>
+        <div class="switch" role="group" aria-label="Liquid material">
+          <button type="button" data-look="red" aria-pressed="true">blood red</button>
+          <button type="button" data-look="chrome" aria-pressed="false">liquid chrome</button>
+        </div>
+      </div>
+    </div>
+    <h1>bad apple, in liquid.</h1>
+    <p class="lead">The video plays into a Blood fluid simulation: each frame becomes a luminance grid, rolling optical-flow / density analysis gives it direction, and light and dark areas push the particles. Blood runs the analysis, physics and surface; WebGL2, WebGPU or Canvas2D draws it.</p>
+  </header>
+  <div class="stage" id="stage">
+    <canvas id="liquid" aria-label="A liquid simulation written in Blood, driven by bad apple"></canvas>
+    <video id="source" class="preview" src="../bad-apple.mp4" playsinline loop preload="auto"></video>
+    <button class="start" id="startBtn" type="button">▶ play bad apple</button>
+    <div class="msg" id="msg" hidden></div>
+  </div>
+  <section class="controls" aria-label="Playback and fluid controls">
+    <div class="seek-row">
+      <button id="playBtn" class="btn primary" type="button">▶ play</button>
+      <button id="restartBtn" class="btn" type="button">↺ restart</button>
+      <button id="muteBtn" class="btn" type="button">sound: on</button>
+      <input id="seek" type="range" min="0" max="1" step="0.01" value="0" aria-label="Seek video time" disabled>
+      <span id="timeLabel" class="time-label">0:00 / 0:00</span>
+      <label class="check"><input id="loopChk" type="checkbox" checked> loop</label>
+    </div>
+    <div class="control-row">
+      <button id="renderBtn" class="btn" type="button" title="cycle WebGL2 / Canvas2D / WebGPU">renderer: …</button>
+      <button id="zBtn" class="btn" type="button" aria-pressed="false" title="toggle whether light/dark impulses push up/down or modulate the liquid height map">impulses: up/down</button>
+      <label class="select-wrap">impulses
+        <select id="mode">
+          <option value="0">light + dark</option>
+          <option value="1">light only</option>
+          <option value="2">dark only</option>
+        </select>
+      </label>
+      <span class="spacer"></span>
+      <span id="status" class="status">warm up</span>
+    </div>
+    <div class="sliders">
+      <label class="slider"><span>max particles <b id="particlesVal">900</b></span>
+        <input id="particles" type="range" min="300" max="2000" step="50" value="900"></label>
+      <label class="slider"><span>impulse res <b id="resVal">0.50× · 64×36</b></span>
+        <input id="res" type="range" min="0.25" max="2" step="0.25" value="0.5"></label>
+      <label class="slider"><span>impulse strength <b id="strengthVal">1.00</b></span>
+        <input id="strength" type="range" min="0" max="10" step="0.1" value="1"></label>
+      <label class="slider"><span>viscosity <b id="viscosityVal">0.08</b></span>
+        <input id="viscosity" type="range" min="0" max="1" step="0.01" value="0.08"></label>
+      <label class="slider"><span>gravity <b id="gravityVal">520</b></span>
+        <input id="gravity" type="range" min="0" max="1600" step="20" value="520"></label>
+      <label class="slider"><span>click impulse force <b id="clickVal">1.00</b></span>
+        <input id="clickForce" type="range" min="0" max="3" step="0.05" value="1"></label>
+      <label class="slider"><span>stir force <b id="stirVal">1.00</b></span>
+        <input id="stirForce" type="range" min="0" max="3" step="0.05" value="1"></label>
+      <label class="slider"><span>pull force <b id="pullVal">1.00</b></span>
+        <input id="pullForce" type="range" min="0" max="3" step="0.05" value="1"></label>
+      <label class="slider"><span>sim grid res <b id="simResVal">1.00× · 256×144</b></span>
+        <input id="simRes" type="range" min="0.25" max="2" step="0.25" value="1"></label>
+      <label class="slider"><span>bevel height <b id="bevelVal">1.00×</b></span>
+        <input id="bevel" type="range" min="0" max="4" step="0.05" value="1"></label>
+    </div>
+  </section>
+  <div class="meta">
+    <span><b id="particlesNow">900</b> active particles · <b id="framesize">—</b> wasm · <span id="wasmtime">warm up</span> · <span id="backend">…</span></span>
+    <span class="hint">move to stir · click to splash · hold to pull</span>
+  </div>
+  <footer>
+    <span>compiled with Blood 0.0.19 → wasm32-unknown-unknown</span>
+    <span><a href="main.blood">main.blood</a> · <a href="bad_apple.wasm">bad_apple.wasm</a> · <label class="file-btn">load video<input type="file" id="videoFile" accept="video/*" hidden></label></span>
+  </footer>
+</main>
+<script>
+(async () => {
+  "use strict";
+  const msg = document.getElementById("msg");
+  const startBtn = document.getElementById("startBtn");
+  const fail = (text) => { msg.hidden = false; msg.textContent = text; };
+  if (!("WebAssembly" in window)) return fail("This demo needs WebAssembly.");
+
+  const WASM_B64 = "AGFzbQEAAAABnQESYAJ/fgBgAABgAn9/AX9gAX8AYAJ/fwBgAAF/YAF+AGADf39+AGAPf359fX19fX19fX19fX19AGAGf35/f319AX1gBX9/fX1/AGABfwF/YAV/f319fQBgD39/fX19fX19fX19fX19fQBgEX9/fX1/f39/f39/f39/f399AGATf399fX9/f39/f39/f39/f31/fwBgAX0BfmABfQF9AxsaAQIDAQIEBQEEBAQGAQcDCAkJCgsMDQ4PEBEEBQFwAQEBBQMBABEGCQF/AUGAgMAACwesAQsGbWVtb3J5AgARX193YXNtX2NhbGxfY3RvcnMAAAtibG9vZF9hbGxvYwAECmJsb29kX2ZyZWUABRVfX2Jsb29kX2xhc3RfdHJhcF9wdHIABgtsaXF1aWRfaW5pdAASC2xpcXVpZF9yb290ABMNbGlxdWlkX3NwbGFzaAAUC2xpcXVpZF9zdGVwABUObGlxdWlkX3N1cmZhY2UAFg12aWRlb19pbXB1bHNlABcKpK8BGgIAC/8JBQJ/An4BfwZ+BH9BACECAkAgAUGAgICABEsNACABaUEBRw0AIABBASAAQQFLGyIAIAFBECABQRBLGyIDaiIBIABJDQAgAUEASA0AQgAgA60iBH0hBSAAQQ9qQXBxIgatIQcCQAJAAkACQAJAQQApA4iGwIAAIghCfyAGQRBqIgNBHiADZyIBa3ZBAXEgAUEBdGtBNGqthoMiCVANACAEQg98IQoDQAJAIAl6p0ECdCgCrITAgAAiAUUNAEEAIQIDQAJAIAEoAgBBcHEiACADSQ0AIAogAa0iC3wgBYMiDCAHfCAArSALfFgNBQsgAkE+Sw0BIAJBAWohAiABKAIUIgENAAsLIAlCf3wgCYMiCVBFDQALC0EAIQJBACgCpITAgAAiDSEAAkAgDQ0AQcCGwIAAQRBBwIbAgABBEEsbrUIPfELw////H4MiC0Lw////D1YNBSALpyEACyAEQQAoAqiEwIAAIgMgACADGyIBrXxCD3wgBYMiDCAHfCILIACtIgVYDQJBACECIAtC8P///w9WDQQgC6dBf2pBEHYiDj8AIg9PDQEgCyEFDAILIAEoAhAhAgJAIAEoAhQiA0UNACADIAI2AhALAkAgAkUNACACIAM2AhQgACABaiEADAMLIABBHiAAZyICa3ZBAXEgAkEBdGtBNGoiAkECdEGshMCAAGogAzYCAAJAIAMNAEEAIAhCfiACrYmDNwOIhsCAAAsgACABaiEADAILIAshBSAOIA9rQQFqQABBf0YNAgsCQCANDQBBACAANgKghMCAAAsCQCADRQ0AIAMoAhAhAgJAIAMoAhQiDUUNACANIAI2AhALAkAgAkUNACACIA02AhQMAQsgACADayICQR4gAmciAmt2QQFxIAJBAXRrQTRqIgJBAnRBrITAgABqIA02AgAgDQ0AQQAgCEJ+IAKtiYM3A4iGwIAAC0EAIAWnIgA2AqSEwIAAQQBBADYCqITAgAALIAynIgJBcGoiDSABIA0gAWsiDkEfSyIQGyIPIAYgAmoiAyAAIAAgA2siBkEfSxsgD2tBAUEDIBAbcjYCAAJAAkAgDkEQRw0AIA9BADYCDCANQcyCyZEENgIMIA1BBDYCAAwBCyANQcyCyZEENgIMIA5BIEkNACABQQA2AgwgASAOQQJyNgIAIAJBbGogDjYCACABIA5BHiAOZyIPa3ZBAXEgD0EBdGtBNGoiD0ECdCIQKAKshMCAACIONgIUIAFBADYCECAQIAE2AqyEwIAAAkAgDkUNACAOIAE2AhALQQBBACkDiIbAgABCASAPrYaENwOIhsCAAAJAIA1BACgCpITAgABHDQBBACABNgKohMCAAAwBCyANIA0oAgBBfXFBAEECIAEbcjYCAAsCQCAGQSBJDQAgA0EANgIMIAMgBkECcjYCACAAQXxqIAY2AgAgAyAGQR4gBmciAWt2QQFxIAFBAXRrQTRqIg1BAnQiBigCrITAgAAiATYCFCADQQA2AhAgBiADNgKshMCAAAJAIAFFDQAgASADNgIQC0EAQQApA4iGwIAAQgEgDa2GhDcDiIbAgAACQCAAQQAoAqSEwIAARw0AQQAgAzYCqITAgAAgAg8LIAAgACgCAEF9cUEAQQIgAxtyNgIAIAIPCwJAIABBACgCpITAgABHDQBBAEEANgKohMCAACACDwsgACAAKAIAQQJyNgIACyACC60FAQZ/AkACQCAARQ0AIABBIEkNASAAQQ9xDQFBACgCpITAgAAiASAATQ0BIABBcGoiAkEAKAKghMCAACIDSQ0BIAIoAgxBzILJkQRHDQFBICEEIAIhBQJAIAIoAgAiBkEERw0AIAIgA00NAiAAQWBqIgUoAgAhBkEwIQQLIAVFDQEgBkFwcSIAIAEgBWtLDQEgBkENcUEBRw0BIAAgBEkNASACQQA2AgwgAkEANgIAIAVBADYCAAJAIAZBAnENACAFIAVBfGooAgAiBGsiBSgCECECAkAgBSgCFCIGRQ0AIAYgAjYCEAsCQAJAIAJFDQAgAiAGNgIUDAELIARBHiAEZyICa3ZBAXEgAkEBdGtBNGoiAkECdEGshMCAAGogBjYCACAGDQBBAEEAKQOIhsCAAEJ+IAKtiYM3A4iGwIAACyAEIABqIQALAkAgACAFaiICQQAoAqSEwIAATw0AIAIoAgAiBEEBcQ0AIAIoAhAhBgJAIAIoAhQiAkUNACACIAY2AhALIARBcHEhBAJAAkAgBkUNACAGIAI2AhQMAQsgBEEeIARnIgZrdkEBcSAGQQF0a0E0aiIGQQJ0QayEwIAAaiACNgIAIAINAEEAQQApA4iGwIAAQn4gBq2JgzcDiIbAgAALIAQgAGoiACAFaiECCyAFQQA2AgwgBSAAQQJyNgIAIAJBfGogADYCACAFIABBHiAAZyIGa3ZBAXEgBkEBdGtBNGoiBkECdEGshMCAAGoiBCgCACIANgIUIAVBADYCECAEIAU2AgACQCAARQ0AIAAgBTYCEAtBAEEAKQOIhsCAAEIBIAathoQ3A4iGwIAAAkAgAkEAKAKkhMCAAEcNAEEAIAU2AqiEwIAADwsgAiACKAIAQX1xQQBBAiAFG3I2AgALDwsQg4CAgAAACwkAEIeAgIAAAAsMACAAIAEQgYCAgAALCgAgABCCgICAAAsIAEGQhsCAAAu+AQEFf0EAIQBBACgCjIDAgABBjIDAgABqIgEtAAAhAkEAKAKQgMCAACEDAkACQCACQQFHDQAgASgAAEGBhMkBRg0BCwNAIAEgAGohAiAAQQFqIgQhACACLQAADQALQQBBEzYCkIbAgABBACADNgKUhsCAAEEAIAE2ApiGwIAAQQAgBEF/ajYCnIbAgAAAC0EAQRM2ApCGwIAAQQAgAzYClIbAgABBACABKAAENgKYhsCAAEEAQQA2ApyGwIAAAAsvAEEAQQE2ApCGwIAAQQAgATYClIbAgABBACAANgKYhsCAAEEAQQA2ApyGwIAAAAsvAEEAQQQ2ApCGwIAAQQAgATYClIbAgABBACAANgKYhsCAAEEAQQA2ApyGwIAAAAsvAEEAQQk2ApCGwIAAQQAgATYClIbAgABBACAANgKYhsCAAEEAQQA2ApyGwIAAAAtXAQF/AkADQEEAKAKwhsCAACIBRQ0BIAEpAwggAFQNAUEAIAEoAgA2ArCGwIAAIAEoAhAgASkDGCABKAIgEYCAgIAAgICAgAAMAAsLQQAgADcDqIbAgAALMwEBfwJAQQAoAqCGwIAAIgBFDQBBAEIANwOohsCAAEEAQQA2AqCGwIAAIAAQgoCAgAALCykAIABBACgCuIbAgAA2AgAgACABNgIgIAAgAjcDGEEAIAA2AriGwIAACxAAQQAgACgCADYCuIbAgAALtxMVBH0BfwJ+BX8BfgF9AXsBfQF7AX0BewF9AnsBfwF+AX8BfQJ/An4BfQp7AkAgAUIEVA0AQwAAAABDWDm0PCAEIARDWDm0PF4bQwAAAD+UIARDAAAAAF0bIg8gC5QhECAKQ2ZmZj+UIREgDEOPwnW9lEN3vn8/kiESIABBDGoiEyABQgKIIhRCf3wiFadBBHQiFmogE0kgAEEIaiIXIBZqIBdJIABBBGoiGCAWaiAYSSAAIBZqIABJciAVQv////8AVnJyciEZIABBHGohGiAUQvz///8BgyEbIANDw/XoPpQiHP0TIR0gA0NmZgY/lCIe/RMhHyACQ+F61D6UIiD9EyEhIAJDAAAAP5QiIv0TISMgD/0TISRBASElA0AgFCEmIAAhFgNAIBIgFkEIaiIYKgIAlCEDIBAgEiAWQQxqIicqAgCUkiECAkAgFioCACAFkyIEIASUIBZBBGoqAgAiCiAGkyILIAuUkiIMQwCxBUddRQ0AIAIgDSAIIAyRQwAAAD+SIihDAAA5w5VDAACAP5IiDCAMlCIMlENSuB4/lJQgDSAPIARDAACAPyAolSIolCAMlCIEQwAAcEKUlJSSkiECIAMgDSAHIAyUQ1K4Hj+UlCANIA8gCyAolCAMlCILQwAAcEKUlJSTkiEDIAlDAAAAP15FDQAgAiAOIA8gC0MAAHVElJSUkyECIAMgDiAPIARDAAB1RJSUlJMhAwsCQAJAIBEgCkOmm0Q8lJIiBLwiKUH/////B3EiKkGAgIC0fGpB///w5ABLDQAgBEOD+SI/lCILQwAAAL9DAAAAPyALQwAAAABdG5L8ACIqQR50QYCAgIB4cUEAICpBAXFrIAQgKrIiC0MAAMm/lJIgC0MAoP25lJIgC0NpIaKzlJIiCyALlCIEIARDq6oqPZRDAAAAv5IgBCAElCIKIAQgBEN+8pO0lEMBDdA3kpRDYQu2upKUkpRDAACAP5K8IAsgCyAElCAEQ4iICDyUQ6uqKr6SIAogBEMd7zg2lEMBDVC5kpSSlJK8IipzcXMgKnO+IQQMAQsCQCAqQf///8sDSw0AIAQgKUGAgICAeHG+ICpBgICAfGpBgYCAfEkbIQQMAQsCQCAqQf////sHSw0AIAQQmYCAgAAhBAwBCyAEIASTIQQLICcgAjgCACAYIAMgDyAEQwAAgEGUlJI4AgAgFkEQaiEWICZCf3wiJkIAUg0AC0IAISYgFSErIBohJwNAIBMgJqdBBHQiFmoiKioCACELIBcgFmoiKSoCACEKAkAgJkIBfCIsIBRaDQAgACAWaiIWKgIEIQwgFioCACEoICshJiAnIRYDQAJAIBZBdGoqAgAgKJMiBCAElCAWQXhqKgIAIAyTIgMgA5SSIgJDAAApRF1FDQAgAkMXt9E4XkUNACAWQXxqIhggBEMAAIA/IAKRIgKVIi2UIA9DAADQQSACk0MAAFJDlJQiBJQiAiAYKgIAkjgCACAWIAMgLZQgBJQiBCAWKgIAkjgCACALIASTIQsgCiACkyEKCyAWQRBqIRYgJkJ/fCImQgBSDQALCyAqIAs4AgAgKSAKOAIAICtCf3whKyAnQRBqIScgLCEmICwgFFINAAtCACEsAkACQCABQiBUIBlyQQFxDQAgACEWIBshJgNAIBYgIyAhIBb9AAIAIi4gFv0AAhAiL/0NAAECAxAREhMAAQIDAAECAyAW/QACICIwIBb9AAIwIjH9DQABAgMAAQIDAAECAxAREhP9DQABAgMEBQYHGBkaGxwdHh8gJCAuIC/9DQgJCgsYGRobAAECAwABAgMgMCAx/Q0AAQIDAAECAwgJCgsYGRob/Q0AAQIDBAUGBxgZGhscHR4fIjL95gH95AEiMyAj/eUBICH95wEiNP0MAACAPwAAgD8AAIA/AACAPyI1IDQgNP3mASAuIC/9DQQFBgcUFRYXAAECAwABAgMgMCAx/Q0AAQIDAAECAwQFBgcUFRYX/Q0AAQIDBAUGBxgZGhscHR4fICQgLiAv/Q0MDQ4PHB0eHwABAgMAAQIDIDAgMf0NAAECAwABAgMMDQ4PHB0eH/0NAAECAwQFBgcYGRobHB0eHyIu/eYB/eQBIjQgH/3lASAd/ecBIjEgMf3mAf3kASIv/eMB/ecBIjb95gEiN/3mAf3kASAzIC8gNf1EIi/9UiIwIB8gHSAxIDb95gEiM/3mAf3kASA0IC/9UiIx/Q0ICQoLGBkaGwABAgMAAQIDIDIgMiA3ICH95wEiNCA0IDT95gEgMyAd/ecBIjQgNP3mAf3kAf3jASIz/ecBIjUgMiA1/eYBIC4gNCAz/ecBIjP95gH95AEiNP3mAf0MFK6HPxSuhz8Uroc/FK6HPyI1/eYB/eUBIC8gNP0MAAAAAAAAAAAAAAAAAAAAAP1E/U8iNv1S/QxaZHs/WmR7P1pkez9aZHs/Ijf95gEgMiAv/VIiMiAuIC4gMyA0/eYBIDX95gH95QEgNv1SIDf95gEgLiAv/VIiLv0NAAECAwABAgMICQoLGBkaG/0NAAECAwQFBgcYGRobHB0eH/0LAiAgFiAwIDH9DQwNDg8cHR4fAAECAwABAgMgMiAu/Q0AAQIDAAECAwwNDg8cHR4f/Q0AAQIDBAUGBxgZGhscHR4f/QsCMCAWIDAgMf0NAAECAxAREhMAAQIDAAECAyAyIC79DQABAgMAAQIDAAECAxAREhP9DQABAgMEBQYHGBkaGxwdHh/9CwIAIBYgMCAx/Q0EBQYHFBUWFwABAgMAAQIDIDIgLv0NAAECAwABAgMEBQYHFBUWF/0NAAECAwQFBgcYGRobHB0eH/0LAhAgFkHAAGohFiAmQnx8IiZCAFINAAsgGyEsIBQgG1ENAQsgFCAsfSEmIAAgLKdBBHRqIRYDQAJAIBYqAgAgDyAWQQhqIhgqAgAiBJSSIgIgIpMgIJUiCyALlCAWQQRqIicqAgAgDyAWQQxqIioqAgAiA5SSIgogHpMgHJUiDCAMlJIiKEMAAIA/XkUNACAcIAxDAACAPyAokZUiApQiCpQhDCAgIAsgApQiApQhCwJAIAQgAiAglSICIAIgApQgCiAclSICIAKUkpEiCpUiKJQgAyACIAqVIgqUkiICQwAAAABeRQ0AIAMgCiAClEMUroc/lJMhAyAEICggApRDFK6HP5STIQQLIB4gDJIhCiAiIAuSIQIgA0NaZHs/lCEDIARDWmR7P5QhBAsgFiACOAIAICogAzgCACAYIAQ4AgAgJyAKOAIAIBZBEGohFiAmQn98IiZQRQ0ACwsgJUEBcSEWQQAhJSAWDQALCwv5AgMBfQR/BX4CQAJAAkACQAJAAkBDAAAAACACQX9qsyIGIAQgBCAGXhsgBEMAAAAAXRsiBo78ASIHQQFqIghFDQBDAAAAACADQX9qsyIEIAUgBSAEXhsgBUMAAAAAXRsiBI78ASIJQQFqIgpFDQEgCa0gAq0iC34iDCAHrSINfCIOIAFaDQIgDCAHIAggAklqrSIPfCIMIAFaDQMgCSAKIANJaq0gC34iCyANfCINIAFaDQQgCyAPfCILIAFaDQUgACAOp0ECdGoqAgAiBSAGIAezkyIGIAAgDKdBAnRqKgIAIAWTlJIiBSAEIAmzkyAAIA2nQQJ0aioCACIEIAYgACALp0ECdGoqAgAgBJOUkiAFk5SSDwtB/4yQ5gNBGxCIgICAAAALQf+MkOYDQSYQiICAgAAAC0H/jJDmA0HGABCJgICAAAALQf+MkOYDQc0AEImAgIAAAAtB/4yQ5gNB1AAQiYCAgAAAC0H/jJDmA0HbABCJgICAAAAL/wIDAX0EfwV+AkACQAJAAkACQAJAQwAAAAAgAkF/arMiBiAEIAQgBl4bIARDAAAAAF0bIgaO/AEiB0EBaiIIRQ0AQwAAAAAgA0F/arMiBCAFIAUgBF4bIAVDAAAAAF0bIgSO/AEiCUEBaiIKRQ0BIAmtIAKtIgt+IgwgB60iDXwiDiABWg0CIAwgByAIIAJJaq0iD3wiDCABWg0DIAkgCiADSWqtIAt+IgsgDXwiDSABWg0EIAsgD3wiCyABWg0FIAYgB7OTIgUgACAMp2otAABB/wFxsyAAIA6nai0AAEH/AXGzIgaTlCAGkiIGIAQgCbOTIAUgACALp2otAACzIAAgDadqLQAAsyIEk5QgBJIgBpOUkkMAAH9DlQ8LQdPhwasBQRsQiICAgAAAC0HT4cGrAUEmEIiAgIAAAAtB0+HBqwFBxwAQiYCAgAAAC0HT4cGrAUHPABCJgICAAAALQdPhwasBQdcAEImAgIAAAAtB0+HBqwFB3wAQiYCAgAAAC+wKBgF+BH0CfgF/DnsDfQJAAkAgAUH/////AUsNACABrSIFQgKGIACtfEKAgICAEFoNAAJAIAANACABDQILAkAgAUEESQ0AIANDw/XoPpQhBiACQ+F61D6UIQcgA0NmZgY/lCEIIAJDAAAAP5QhCSAFQgKIIQpCACELAkAgAUEgSQ0AQgAhCyAAQQxqIgwgCkJ/fCIFp0EEdCIBaiAMSQ0AQgAhCyAAQQhqIgwgAWogDEkNAEIAIQsgACABaiAASQ0AQgAhCyAAQQRqIgwgAWogDEkNAEIAIQsgBUL/////AFYNACAG/RMhDSAH/RMhDiAI/RMhDyAJ/RMhECAE/REhEf0MAAAAAAEAAAACAAAAAwAAACESIAAhASAKQvz//z+DIgshBQNAIAEgECAOIBL9DGLzbjxi8248YvNuPGLzbjz9tQEgEf2uAf0MtXeSLLV3kiy1d5IstXeSLP21ASIT/QwFS1asBUtWrAVLVqwFS1as/a4BIhRBEP2tASAU/VH9DNnyjhDZ8o4Q2fKOENnyjhAiFf21AUEI/a0B/fsB/QwAAIAzAACAMwAAgDMAAIAzIhb95gEiFyAX/eQB/QwAAIC/AACAvwAAgL8AAIC/Ihj95AH9DIXrUT+F61E/hetRP4XrUT8iGf3mASIU/QzNzEw/zcxMP83MTD/NzEw/IhogFCAU/eYBIBP9DC+PzBsvj8wbL4/MGy+PzBv9rgEiFEEQ/a0BIBT9USAV/bUBQQj9rQH9+wEgFv3mASIVIBX95AEgGP3kASAZ/eYBIhMgE/3mAf3kASIU/ecB/eMB/QwAAIA/AACAPwAAgD8AAIA/IBQgGv1E/VIiFv3mAf3mAf3kASIUIA8gDSATIBb95gH95gH95AEiE/0NDA0ODxwdHh8AAQIDAAECAyAV/QwAAAC/AAAAvwAAAL8AAAC/Ihb95AH9DAAAIEIAACBCAAAgQgAAIEL95gEiFSAXIBb95AH9DAAA8EEAAPBBAADwQQAA8EH95gEiF/0NAAECAwABAgMMDQ4PHB0eH/0NAAECAwQFBgcYGRobHB0eH/0LAjAgASAUIBP9DQgJCgsYGRobAAECAwABAgMgFSAX/Q0AAQIDAAECAwgJCgsYGRob/Q0AAQIDBAUGBxgZGhscHR4f/QsCICABIBQgE/0NBAUGBxQVFhcAAQIDAAECAyAVIBf9DQABAgMAAQIDBAUGBxQVFhf9DQABAgMEBQYHGBkaGxwdHh/9CwIQIAEgFCAT/Q0AAQIDEBESEwABAgMAAQIDIBUgF/0NAAECAwABAgMAAQIDEBESE/0NAAECAwQFBgcYGRobHB0eH/0LAgAgAUHAAGohASAS/QwEAAAABAAAAAQAAAAEAAAA/a4BIRIgBUJ8fCIFQgBSDQALIAogC1ENAQsgBEG178nkAmwgC6ciAUG2u53kAGxrQa+est4BaiEEIAogC30hBSAAIAFBBHRqIQEDQAJAIARB1vemhHlqIgBBEHYgAHNB2eW7hAFsQQh2s0MAAIAzlCIbIBuSQwAAgL+SQ4XrUT+UIgMgA5QgBEEQdiAEc0HZ5buEAWxBCHazQwAAgDOUIhwgHJJDAACAv5JDhetRP5QiAiAClJIiHUPNzEw/XkUNACACQ83MTD8gHZWRIh2UIQIgAyAdlCEDCyABQQxqIBtDAAAAv5JDAADwQZQ4AgAgAUEIaiAcQwAAAL+SQwAAIEKUOAIAIAFBBGogCCAGIAKUkjgCACABIAkgByADlJI4AgAgBEHKxOKbf2ohBCABQRBqIQEgBUJ/fCIFQgBSDQALCw8LQayFufsFQX8QioCAgAAAC0Gshbn7BUF/EIqAgIAAAAveAgICfwJ+I4CAgIAAQYABayIBJICAgIAAIAFBEGpBACgCoIbAgAAiAkVBACkDqIbAgAAiAxCNgICAACABQgA3AwgCQEEALQCkgMCAAEEBcUUNACABQQApA8CCwIAAIgQ3AwggBFANAEEAQgA3A8CCwIAACwJAIABBsYjF4gRHDQAgAULFsoGKxIWVt8EANwJ4IAFCzYSOmeS4yYnDADcCcCABQfAAakIEQwAASENDAABIQ0NvEoM8QwAAyEJDAADIQkMAAAAAQwAAAABDAAAAAEMAAAAAQwAAAkRDCtejPUMAAIA/QwAAgD8Qj4CAgAALAkBBACgCoIbAgABFDQAgAxCLgICAACACDQAQjICAgAALIAFBEGoQjoCAgAACQEEALQCkgMCAAEEBcUUNAEEAKQPAgsCAACABKQMIIgNRDQBBACADNwPAgsCAAAsgAUGAAWokgICAgABBsYjF4gQLhwICAX4DfQJAAkAgAUH/////AUsNACABrSIFQgKGIACtfEKAgICAEFoNAAJAIAANACABDQILAkAgAUEESQ0AIAVCAoghBQNAAkAgACoCACACkyIGIAaUIABBBGoqAgAgA5MiByAHlJIiCEMABA1HXUUNACAAQQhqIgEgBiAIkUMAAAA/kiIIlSAEIAhDAAA+w5VDAACAP5IiBiAGlJRDAAAbRJQiBpQgASoCAJI4AgAgAEEMaiIBIAcgCJUgBpQgBkMK16O+lJIgASoCAJI4AgALIABBEGohACAFQn98IgVCAFINAAsLDwtB2rvomQFBfxCKgICAAAALQdq76JkBQX8QioCAgAAAC88CAgJ/An4jgICAgABB8ABrIg8kgICAgAAgD0EQakEAKAKghsCAACIQRUEAKQOohsCAACIREI2AgIAAIA9CADcDCAJAQQAtAKSAwIAAQQFxRQ0AIA9BACkDwILAgAAiEjcDCCASUA0AQQBCADcDwILAgAALAkACQCABQf////8BSw0AIAGtIhJCAoYgAK18QoCAgIAQWg0AAkAgAA0AIAENAgsgACASIAIgAyAEIAUgBiAHIAggCSAKIAsgDCANIA4Qj4CAgAACQEEAKAKghsCAAEUNACAREIuAgIAAIBANABCMgICAAAsgD0EQahCOgICAAAJAQQAtAKSAwIAAQQFxRQ0AQQApA8CCwIAAIA8pAwgiElENAEEAIBI3A8CCwIAACyAPQfAAaiSAgICAAA8LQa/60IIEQX8QioCAgAAAC0Gv+tCCBEF/EIqAgIAAAAvLRxoCfwp+BH8BfgN9AX4EfQF/AX0BfwF+BH0DfgV/A34CfwF+AX8DfgF/AXsBfwl+AXsEfgd7I4CAgIAAQfAAayIRJICAgIAAIBFBEGpBACgCoIbAgAAiEkVBACkDqIbAgAAiExCNgICAACARQgA3AwgCQEEALQCkgMCAAEEBcUUNACARQQApA8CCwIAAIhQ3AwggFFANAEEAQgA3A8CCwIAACwJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAIAFB/////wFLDQAgAa0iFUIChiIUIACtfEKAgICAEFoNAAJAAkAgAA0AIAENAQsCQCAFQf////8BSw0AIAWtIhZCAoYiFyAErXxCgICAgBBaDQACQAJAIAQNACAFDQELAkAgB0H/////AUsNACAHrSIYQgKGIhkgBq18QoCAgIAQWg0AAkACQCAGDQAgBw0BCwJAIAtBAEgNACAKrSALrSIafEKAgICAEFoNAAJAAkAgCg0AIAsNAQsCQCANQf////8BSw0AIA2tIhtCAoYiHCAMrXxCgICAgBBaDQACQAJAIAwNACANDQELIAQgF6dqIR0gACAUp2ohHgJAAkAgAUUNACAFRQ0AIAQgHk8NACAAIB1JDQELIAYgGadqIR8CQAJAIAFFDQAgB0UNACAGIB5PDQAgACAfSQ0BCyAKIAtqISACQAJAIAFFDQAgC0UNACAKIB5PDQAgACAgSQ0BCwJAAkAgBUUNACAHRQ0AIAYgHU8NACAEIB9JDQELAkACQCAFRQ0AIAtFDQAgCiAdTw0AIAQgIEkNAQsgDCAcp2ohHgJAAkAgBUUNACANRQ0AIAwgHU8NACAEIB5JDQELAkACQCAHRQ0AIAtFDQAgCiAfTw0AIAYgIEkNAQsCQAJAIAdFDQAgDUUNACAMIB9PDQAgBiAeSQ0BCwJAAkAgC0UNACANRQ0AIAwgIE8NACAKIB5JDQELAkACQCAJrSIhIAitIhl+IhdQDQBCACEcAkAgF0J/fCIUIBYgFCAWVBsiFEIEVA0AIAQhCyAUQgF8IhRCBCAUQgODIhQgFFAbfSIcIRQDQCAL/QwAAAAAAAAAAAAAAAAAAAAA/QsCACALQRBqIQsgFEJ8fCIUQgBSDQALCyAWIBx9IRQgFyAcfSEXIAQgHKdBAnRqIQsDQCAUQgBRDQIgC0EANgIAIBRCf3whFCALQQRqIQsgF0J/fCIXQgBSDQALCyAIQQNJDRcgCUEDSQ0XIAmzISIgCLMiI0MAAIA7lCEkAkAgAUEESQ0AIBVCAoghJSAiIAOVISYgIyAClSEnICRDmpkpQZQiKCAolCECIAhBAnQhHiAjQwAAgL+SIim8IipB/////wdxQYCAgPwHSyEfICJDAACAv5IiK7wiLEH/////B3FBgICA/AdLISBCACEtA0AgJiAAIC2nQQR0aiILKgIElCEuICggJyALKgIAlCIvko0hAwJAAkAgH0UNACADITAMAQsgKSEwICkgA10NACApITAgA7wiC0H/////B3FBgICA/AdLDQAgAyALICpyviADICldGyEwCyAoIC6SjSEDAkACQCAgRQ0AIAMhMQwBCyArITEgKyADXQ0AICshMSADvCILQf////8HcUGAgID8B0sNACADIAsgLHK+IAMgK10bITELAkACQCAx/AFBAWoiC0UNAEEAIC4gKJOOIgNDAAAAACADQwAAAABeG/wBIANDAAAAAF0gA7xB/////wdxQYCAgPwHS3IbIgEgC08NAQJAAkAgMPwBQQFqIg1FDQBBAEEAIC8gKJOOIgNDAAAAACADQwAAAABeG/wBIAO8Qf////8HcUGAgID8B0sbIANDAAAAAF0bIh0gDU8NAyANrSAdrSIXfSEyIBkgAa0iFH4gF3whHCAEIB0gCCABbGpBAnRqIQ0gC60hMwNAIBRCAXwhFSAUp7NDAAAAP5IgLpMiAyADlCExIDIhFyAdIQsgHCEUIA0hAQNAAkAgMSALs0MAAAA/kiAvkyIDIAOUkiIDIAJdRQ0AIBQgFloNBCABQwAAgD8gAyAClZMiAyADlCABKgIAkjgCAAsgC0EBaiELIBRCAXwhFCABQQRqIQEgF0J/fCIXQgBSDQALIBwgGXwhHCANIB5qIQ0gFSEUIBUgM1ENBAwACwtBrvrVwwJBgQEQiICAgAAAC0Gu+tXDAkGxARCJgICAAAALQa761cMCQfwAEIiAgIAAAAsgLUIBfCItICVSDQALCyAIQQJ0IR8gGUJ/fCE0IAQgBmshNSAHIAVNITYgCUF/aiE3IAUgB00hOCAIQX9qIQFBASE5A0ACQAJAAkACQAJAAkACQAJAAkACQCA4DQBCACElIAQhACAGIQVCACE6A0AgOiAZfiEXIDpCAXwhOkEAIQsgACENIAUhHUIAIRQCQANAIBRC/v///w9RDQUgFyALQQBBASALIAsba2qtfCIcIBZaDQYgFyALQQAgC0ECIAtBAkkba2qtfCIVIBZaDQcgJSAUfCIyIBZaDQggFyALQQFqIh4gASAUQgF8IhQgGVQbrXwiMyAWWg0JIBcgC0ECaiILIAEgCyAISRutfCItIBZaDQsgMiAYWg0BIB0gBCAtp0ECdGoqAgAgBCAVp0ECdGoqAgAgBCAcp0ECdGoqAgBDAACAQJSSIA0qAgBDAADAQJSSIAQgM6dBAnRqKgIAQwAAgECUkpJDAACAPZQ4AgAgDUEEaiENIB1BBGohHSAeIQsgCCAeRw0ACyAAIB9qIQAgBSAfaiEFICUgGXwhJSA6ICFSDQEMAwsLQa761cMCQfgBEImAgIAAAAtCACEtIAQhACAGIQVCACElA0AgJSAZfiEXICVCAXwhJUEAIQsgACENIAUhHUIAIRQDQCAUQv7///8PUQ0DIBcgC0EAQQEgCyALG2tqrXwiHCAWWg0EIBcgC0EAIAtBAiALQQJJG2tqrXwiFSAWWg0FIC0gFHwgFloNBiAXIAtBAWoiHiABIBRCAXwiFCAZVButfCIyIBZaDQcgFyALQQJqIgsgASALIAhJG618IjMgFloNCSAdIAQgM6dBAnRqKgIAIAQgFadBAnRqKgIAIAQgHKdBAnRqKgIAQwAAgECUkiANKgIAQwAAwECUkiAEIDKnQQJ0aioCAEMAAIBAlJKSQwAAgD2UOAIAIA1BBGohDSAdQQRqIR0gHiELIAggHkcNAAsgLSAZfCEtIAAgH2ohACAFIB9qIQUgJSAhUg0ACwtCACE6QQAhLCAGISAgBCEqQgAhF0IAISUMBQtBrvrVwwJB6QEQiICAgAAAC0Gu+tXDAkGJAhCJgICAAAALQa761cMCQYECEImAgIAAAAtBrvrVwwJBkQIQiYCAgAAAC0Gu+tXDAkGWAhCJgICAAAALA0ACQAJAAkACQAJAAkACQAJAAkAgJUL+////D1ENAEIAIBggJSAZfiI7fSIUIBQgGFYbIhRCACAYIBlBACAlpyINQX5qIgsgCyANSxsiHq1+fSIcIBwgGFYbIhwgFCAcVBsiFEIAIBggJSANQQBHIh2tfUL/////D4MgGX59IhwgHCAYVhsiHCAUIBxUGyEtQgAgGCAZQQAgLEF+aiILIAsgLEsbIgutfiIzfSIUIBQgGFYbITwgHyALbCE9IB9BACAsQX9qIgsgCyAsSxsiAGwhPiAfIA1sIDVqIgsgHyANIB1rbGshBSAZIACtfiEyIAsgHyAebGshACAXIBggFyAYVhsgOnwhPyANQQJqIh4gNyAeIAlJGyIHrSAZfiEVICVCAXwiJacgNyAlICFUGyJArSAZfiEcAkAgNg0AQgAhFEIAIBYgO30iOyA7IBZWGyI7IDQgOyA0VBsiO0IAIBggFX0iQSBBIBhWGyJBIDsgQVQbIkJCACAYIBx9IkMgQyAYVhsiQyBCIENUGyJCIC0gQiAtVBsiLUIDWA0CIAsgHyAHbCIea0EQSQ0CIAsgHyBAbCJEa0EQSQ0CIDVBEEkNAiAFQRBJDQIgAEEQSQ0CIAYgPWohCyAGID5qIQ0gQSA7IEEgO1QbIhQgQyAUIENUGyIUID8gFCA/VBsiFCA8IBQgPFQbIhRCACAYIBkgLCAda61+fSI7IDsgGFYbIjsgFCA7VBtCf4VCBCAtQgF8IhRCA4MiLSAtUBsiO3whLSAUIDt9IRQgBiBEaiEdIAYgHmohHiAgIQAgKiEFA0AgBSAe/QACACAL/QACACAN/QACAP0MAACAQAAAgEAAAIBAAACAQCJF/eYB/eQBIAD9AAIA/QwAAMBAAADAQAAAwEAAAMBA/eYB/eQBIB39AAIAIEX95gH95AH95AH9DAAAgD0AAIA9AACAPQAAgD395gH9CwIAIABBEGohACAFQRBqIQUgC0EQaiELIA1BEGohDSAdQRBqIR0gHkEQaiEeIC1CBHwiLVBFDQAMAwsLQgAhFAJAQgAgGCAVfSI7IDsgGFYbIjsgNCA7IDRUGyI7QgAgGCAcfSJBIEEgGFYbIkEgOyBBVBsiQyAtIEMgLVQbIi1CBFQNACALIB8gB2wiRGtBEEkNACALIB8gQGwiRmtBEEkNACA1QRBJDQAgBUEQSQ0AIABBEEkNACAGID1qIR0gBiA+aiEeQQAhCyBBIDsgQSA7VBsiFCA/IBQgP1QbIhQgPCAUIDxUGyIUQgAgGCAZICwgDUEAR2utfn0iOyA7IBhWGyI7IBQgO1QbQn+FQgQgLUIBfCIUQgODIi0gLVAbIjt8IS0gFCA7fSEUIAYgRmohDSAGIERqIQADQCAqIAtqIAAgC2r9AAIAIB0gC2r9AAIAIB4gC2r9AAIA/QwAAIBAAACAQAAAgEAAAIBAIkX95gH95AEgICALav0AAgD9DAAAwEAAAMBAAADAQAAAwED95gH95AEgDSALav0AAgAgRf3mAf3kAf3kAf0MAACAPQAAgD0AAIA9AACAPf3mAf0LAgAgC0EQaiELIC1CBHwiLUIAUg0ACwsgICAUpyJEQQJ0IgtqIQ0gKiALaiEdIAYgPSALamohHiAGID4gC2pqIQAgBiAIIEBsIERqQQJ0aiEFIAYgCCAHbCBEakECdGohB0EAIQsDQCAyIBR8IBhaDQggMyAUfCAYWg0DIBcgFHwgGFoNBCAcIBR8IBhaDQUgFSAUfCAYWg0GIB0gC2ogByALaioCACAeIAtqKgIAIAAgC2oqAgBDAACAQJSSIA0gC2oqAgBDAADAQJSSIAUgC2oqAgBDAACAQJSSkkMAAIA9lDgCACALQQRqIQsgGSAUQgF8IhRRDQkMAAsLQa761cMCQcgCEIiAgIAAAAsgICAUpyJEQQJ0IgtqIQ0gKiALaiEdIAYgPSALamohHiAGID4gC2pqIQAgBiAIIEBsIERqQQJ0aiEFIAYgCCAHbCBEakECdGohB0EAIQsDQCAyIBR8IBhaDQYgMyAUfCAYWg0BIBcgFHwiLSAYWg0CIBwgFHwgGFoNAyAVIBR8IBhaDQQgLSAWWg0FIB0gC2ogByALaioCACAeIAtqKgIAIAAgC2oqAgBDAACAQJSSIA0gC2oqAgBDAADAQJSSIAUgC2oqAgBDAACAQJSSkkMAAIA9lDgCACALQQRqIQsgGSAUQgF8IhRRDQcMAAsLQa761cMCQfwCEImAgIAAAAtBrvrVwwJBigMQiYCAgAAAC0Gu+tXDAkGRAxCJgICAAAALQa761cMCQZYDEImAgIAAAAtBrvrVwwJB8QIQiYCAgAAAC0Gu+tXDAkGDAxCJgICAAAALICAgH2ohICAqIB9qISogLEEBaiEsIDogGX0hOiAXIBl8IRcgJSAhUQ0CDAALC0Gu+tXDAkGcAhCJgICAAAALIDlBAXEhC0EAITkgCw0ACwJAAkAgD0UNACAORQ0AIBBDF7fROF4NAQsgBiAEayELIAGtIRcgOA0WIAhBAnQhACALQRBJIQUgBCEdIAYhHkIAITNCACEyQgAhFQNAQgAhHAJAQgAgGCAVIBl+Ii19IhQgFCAYVhsiFCAXIBQgF1QbIhRCACAWIC19Ii0gLSAWVhsiLSAUIC1UGyItQgRUDQBCACEcIAUNACAtQgF8IhxCBCAcQgODIhwgHFAbIi19IRwgFCAyIBYgMiAWVhsgM3wiJSAUICVUGyAtfUIBfCEUIB0hCyAeIQ0DQCANIAv9AAIA/QsCACALQRBqIQsgDUEQaiENIBRCfHwiFEIAUg0ACwsgFUIBfCEVIBwgMnwhFCAIIBynIgtrIQ0gC0ECdCELA0AgFCAWWg0iIBQgGFoNFyAeIAtqIB0gC2oqAgA4AgAgFEIBfCEUIAtBBGohCyANQX9qIg0NAAsgHSAAaiEdIB4gAGohHiAzIBl9ITMgMiAZfCEyIBUgIVINAAwYCwsgD7MgIpUhKyAOsyAjlSEuIA9Bf2qzISkgDkF/arMhAwJAAkACQCA4DQAgCEECdCEHQgAhFSAEIQAgBiEFQgAhHAwBCyAIQQJ0IQdCACEVIAQhACAGIQVCACEcA0BDAAAAACApICsgHKezQwAAAD+SlEMAAAC/kiICIAIgKV4bIAJDAAAAAF0bITAgHEIBfCEcQQAhCyAZIRcgFSEUIAAhDSAFIR0DQCAUIBZaDQMgDSoCACECQwAAgD8hLyAMIBsgDiAPQwAAAAAgAyAuIAuzQwAAAD+SlEMAAAC/kiIxIDEgA14bIDFDAAAAAF0bIDAQkICAgAAhMQJAIAJDAABAP5QiKLwiHkH/////B3FBgICA/AdLDQACQCAoQwAAgD9dRQ0AICghLwwBC0MAAIA/IB5BgICA/ANyviAoQwAAgD9eGyEvCwJAAkAgAiAQIDGUIC+UkiICvEH/////B3FBgICA/AdLDQAgAkMAAAAAXg0BC0MAAAAAIQILIB0gAjgCACAUQgF8IRQgDUEEaiENIB1BBGohHSALQQFqIQsgF0J/fCIXQgBSDQALIBUgGXwhFSAAIAdqIQAgBSAHaiEFIBwgIVENGQwACwsDQEMAAAAAICkgKyAcp7NDAAAAP5KUQwAAAL+SIgIgAiApXhsgAkMAAAAAXRshMCAcQgF8IRxBACELIBkhFyAAIQ0gBSEdIBUhFAJAA0AgFCAWWg0DIA0qAgAhAkMAAIA/IS8gDCAbIA4gD0MAAAAAIAMgLiALs0MAAAA/kpRDAAAAv5IiMSAxIANeGyAxQwAAAABdGyAwEJCAgIAAITECQCACQwAAQD+UIii8Ih5B/////wdxQYCAgPwHSw0AAkAgKEMAAIA/XUUNACAoIS8MAQtDAACAPyAeQYCAgPwDcr4gKEMAAIA/XhshLwsCQAJAIAIgECAxlCAvlJIiArxB/////wdxQYCAgPwHSw0AIAJDAAAAAF4NAQtDAAAAACECCwJAIBQgGFoNACAdIAI4AgAgDUEEaiENIB1BBGohHSAUQgF8IRQgC0EBaiELIBdCf3wiF1ANAgwBCwtBrvrVwwJB9wMQiYCAgAAACyAAIAdqIQAgBSAHaiEFIBUgGXwhFSAcICFRDRgMAAsLQa761cMCQdsDEImAgIAAAAtBrvrVwwJBDhCJgICAAAALQa761cMCQX8QioCAgAAAC0Gu+tXDAkF/EIqAgIAAAAtBrvrVwwJBfxCKgICAAAALQa761cMCQX8QioCAgAAAC0Gu+tXDAkF/EIqAgIAAAAtBrvrVwwJBfxCKgICAAAALQa761cMCQX8QioCAgAAAC0Gu+tXDAkF/EIqAgIAAAAtBrvrVwwJBfxCKgICAAAALQa761cMCQX8QioCAgAAAC0Gu+tXDAkF/EIqAgIAAAAtBrvrVwwJBfxCKgICAAAALQa761cMCQX8QioCAgAAAC0Gu+tXDAkF/EIqAgIAAAAtBrvrVwwJBfxCKgICAAAALQa761cMCQX8QioCAgAAAC0Gu+tXDAkF/EIqAgIAAAAtBrvrVwwJBfxCKgICAAAALQa761cMCQX8QioCAgAAAC0Gu+tXDAkGUBBCJgICAAAALIAhBAnQhACALQRBJIQUgBCEdIAYhHkIAITNCACEyQgAhFQNAQgAhHAJAQgAgFiAVIBl+fSIUIBQgFlYbIhQgFyAUIBdUGyIUQgRUDQBCACEcIAUNACAUQgF8IhRCBCAUQgODIhQgFFAbIhR9IRwgMiAWIDIgFlYbIDN8Ii0gFyAtIBdUGyAUfUIBfCEUIB0hCyAeIQ0DQCANIAv9AAIA/QsCACALQRBqIQsgDUEQaiENIBRCfHwiFEIAUg0ACwsgFUIBfCEVIBwgMnwhFCAcpyINQQJ0IQsgCCANayENA0AgFCAWWg0LIB4gC2ogHSALaioCADgCACAUQgF8IRQgC0EEaiELIA1Bf2oiDQ0ACyAdIABqIR0gHiAAaiEeIDMgGX0hMyAyIBl8ITIgFSAhUg0ACwsgBkEEaiIMIAhBA3QiC2ohKiAIQQF0IT0gBkEIaiEPIBlCAnwhQSAZQgGGIjNCf4UhQyAzQgGEIUIgAawiG0J+fCE7IBlCAoYiIUIHfCFHICFCBnwhSCAhQgV8IUlCACAhfSFKICFCf4UhSyAhQgR8IUwgCEECdCJAQQhqITYgBCBAQQRqIglqISwgCiAJaiEfIAYgQGoiIEEMaiE4IAYgC2oiC0EIaiEOIAtBBGohRiAJrSIUQgOEIU0gFEIChCFOIBRCAYQhTyAkQwAA4MCUIij9EyFQIECtIVEgN60hUiAGIT4gICE3IAghNSAZISUgGUJ/hSJTITQgGUIBfCJUITpBACFEQgAhMkIBIS0DQEIBIRcCQCBMICEgMn4iFHwiHCAaIBwgGlYbIEogMn4iHCBLfHxCAogiFSAcICF9IhwgSSAUfCI8IBogPCAaVht8Qn58QgKIIjwgFSA8VBsiFSAcIEggFHwiPCAaIDwgGlYbfEJ9fEICiCI8IBUgPFQbIhUgHCBHIBR8IhQgGiAUIBpWG3xCfHxCAogiFCAVIBRUGyIUIDsgFCA7VBsiHCBCIDIgGX4iFHwiFSAYIBUgGFYbIEMgFH18IhUgQSAUfCI8IBggPCAYVhsgFCAZfH1CfnwiPCAVIDxUGyIVIBwgFVQbIjwgVCAUfCI/IBYgPyAWVhsgUyAUfXwiFCA8IBRUGyIUQghUDQBCASEXIAogTSAyIFF+Ijx8p2oiASAUp0ECdCILaiABSQ0AQgEhFyAKIE4gPHynaiIBIAtqIAFJDQBCASEXIB8gPKciAWoiDSALaiANSQ0AQgEhFyAKIE8gPHynaiINIAtqIA1JDQBCASEXIBRC/////wNWDQBCASEXIAQgCSABaiIdaiAKIDYgAWoiHmogC2oiDUkgCiAdaiIdIAQgHmogC2pJcQ0AQgEhFyAMIAFqIA1JIB0gDyABaiALaklxDQBCASEXIEYgAWogDUkgHSAOIAFqIAtqSXENAEIBIRcgICABaiANSSAdIDggAWogC2pJcQ0AIBUgHCAVIBxUGyIXIDogFiA6IBZWGyA0fCIcIBcgHFQbQn+FQgQgFEIBfCIXQgODIhQgFFAbIhx8IRQgFyAcfUIBfCEXIEQhCwNAIB8gC2r9DAAAAAAAAAAAAAAAAAAAAAAiVUH/ASBQICAgC2oiAUEIav0AAgAgAf0AAgD95QH95gEiVv0MAACAPwAAgD8AAIA/AACAPyJFIEUgViBW/eYBIFAgKiALav0AAgAgBiALakEEav0AAgD95QH95gEiVyBX/eYB/eQB/eQB/eMB/ecBIlj95gH9DAAAAD8AAAA/AAAAPwAAAD8iVv3mASBW/eQBIlkgRf3qAf0MAAB/QwAAf0MAAH9DAAB/QyJa/eYBIlv9HwAiA/wBQQAgA0MAAAAAYBsgA0MAAH9DXhv9D0H/ASBb/R8BIgP8AUEAIANDAAAAAGAbIANDAAB/Q14b/RcBQf8BIFv9HwIiA/wBQQAgA0MAAAAAYBsgA0MAAH9DXhv9FwJB/wEgW/0fAyID/AFBACADQwAAAABgGyADQwAAf0NeG/0XAyBZ/QwAAAAAAAAAAAAAAAAAAAAAIlv9QyBF/Q0ABAgMAAAAAAAAAAAAAAAA/VIgVUH/ASBXIFj95gEgVv3mASBW/eQBIlkgRf3qASBa/eYBIlf9HwAiA/wBQQAgA0MAAAAAYBsgA0MAAH9DXhv9D0H/ASBX/R8BIgP8AUEAIANDAAAAAGAbIANDAAB/Q14b/RcBQf8BIFf9HwIiA/wBQQAgA0MAAAAAYBsgA0MAAH9DXhv9FwJB/wEgV/0fAyID/AFBACADQwAAAABgGyADQwAAf0NeG/0XAyBZIFv9QyBF/Q0ABAgMAAAAAAAAAAAAAAAA/VL9DQAQAAABEQAAAhIAAAMTAAAgVUH/ASBYIFb95gEgVv3kASJXIEX96gEgWv3mASJW/R8AIgP8AUEAIANDAAAAAGAbIANDAAB/Q14b/Q9B/wEgVv0fASID/AFBACADQwAAAABgGyADQwAAf0NeG/0XAUH/ASBW/R8CIgP8AUEAIANDAAAAAGAbIANDAAB/Q14b/RcCQf8BIFb9HwMiA/wBQQAgA0MAAAAAYBsgA0MAAH9DXhv9FwMgVyBb/UMgRf0NAAQIDAAAAAAAAAAAAAAAAP1SIFVB/wEgLCALav0AAgAiViBW/Qy4HgU/uB4FP7geBT+4HgU//eQB/ecBIlYgRf3qASBa/eYBIkX9HwAiA/wBQQAgA0MAAAAAYBsgA0MAAH9DXhv9D0H/ASBF/R8BIgP8AUEAIANDAAAAAGAbIANDAAB/Q14b/RcBQf8BIEX9HwIiA/wBQQAgA0MAAAAAYBsgA0MAAH9DXhv9FwJB/wEgRf0fAyID/AFBACADQwAAAABgGyADQwAAf0NeG/0XAyBWIFv9QyBF/Q0ABAgMAAAAAAAAAAAAAAAA/VL9DQAAABAAAAERAAACEgAAAxP9DQABEhMEBRYXCAkaGwwNHh/9CwAAIAtBEGohCyAUQgR8IhRCAFINAAsLIC1CAXwhLSAXIDN8IRwgGyAXfSEVID4gF6ciC0ECdCIBaiEdIDcgAWohHiAXICV8IhdCAoZCA4QhFCAGID0gC2pBAnRqIQAgCiA1IAtqQQJ0IgtqIQUgBCALaiEHQQAhCwNAIBcgFloNAyAXQgF8IhcgGFoNBCAcIBhaDQUgFEJ9fCAaWg0GIAcgC2oqAgAhLiAFIAtqIgFBAEH/AUMAAIA/ICggHiALaiINQQRqKgIAIA1BfGoqAgCTlCIDQwAAgD8gAyADlCAoIAAgC2oqAgAgHSALaioCAJOUIjEgMZSSQwAAgD+SkZUiL5RDAAAAP5RDAAAAP5IiAyADQwAAgD9eG0MAAH9DlCIC/AFBACACQwAAAABgGyACQwAAf0NeGyADQwAAAABdGzoAACAUQn58IBpaDQcgAUEBakEAQf8BQwAAgD8gMSAvlEMAAAA/lEMAAAA/kiIDIANDAACAP14bQwAAf0OUIgL8AUEAIAJDAAAAAGAbIAJDAAB/Q14bIANDAAAAAF0bOgAAIBRCf3wgGloNCCABQQJqQQBB/wFDAACAPyAvQwAAAD+UQwAAAD+SIgMgA0MAAIA/XhtDAAB/Q5QiAvwBQQAgAkMAAAAAYBsgAkMAAH9DXhsgA0MAAAAAXRs6AAAgFCAaWg0JIAFBA2pBAEH/AUMAAIA/IC4gLkO4HgU/kpUiAyADQwAAgD9eG0MAAH9DlCIC/AFBACACQwAAAABgGyACQwAAf0NeGyADQwAAAABdGzoAACAcQgF8IRwgC0EEaiELIBRCBHwhFCAVQn98IhVCAFINAAsgPiBAaiE+IDcgQGohNyAzIBl8ITMgPSAIaiE9IDUgCGohNSAlIBl8ISUgNCAZfSE0IDogGXwhOiBEIEBqIUQgMkIBfCEyIC0gUlINAAsLAkBBACgCoIbAgABFDQAgExCLgICAACASDQAQjICAgAALIBFBEGoQjoCAgAACQEEALQCkgMCAAEEBcUUNAEEAKQPAgsCAACARKQMIIhRRDQBBACAUNwPAgsCAAAsgEUHwAGokgICAgAAPC0Gu+tXDAkG0BBCJgICAAAALQa761cMCQboEEImAgIAAAAtBrvrVwwJByAQQiYCAgAAAC0Gu+tXDAkH4BBCJgICAAAALQa761cMCQYcFEImAgIAAAAtBrvrVwwJBmAUQiYCAgAAAC0Gu+tXDAkGpBRCJgICAAAALQa761cMCQZgEEImAgIAAAAunHwsCfwt+B38BfgF/AX4DfwR+BX0BfgZ9I4CAgIAAQfAAayITJICAgIAAIBNBEGpBACgCoIbAgAAiFEVBACkDqIbAgAAiFRCNgICAACATQgA3AwgCQEEALQCkgMCAAEEBcUUNACATQQApA8CCwIAAIhY3AwggFlANAEEAQgA3A8CCwIAACwJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkAgAUH/////AUsNACABrSIXQgKGIhggAK18QoCAgIAQWg0AAkAgAA0AIAENAgsgBUEASA0CIAStIAWtIhZ8QoCAgIAQWg0CAkAgBA0AIAUNBAsgB0EASA0EIAetIhkgBq18QoCAgIAQWg0EAkAgBg0AIAcNBgsgCUH/////AUsNBiAJrSIaQgKGIhsgCK18QoCAgIAQWg0GAkAgCA0AIAkNCAsgC0H/////AUsNCCALrSIcQgKGIh0gCq18QoCAgIAQWg0IAkAgCg0AIAsNCgsgDUH/////AUsNCiANrSIeQgKGIh8gDK18QoCAgIAQWg0KAkAgDA0AIA0NDAsgBCAFaiEgIAAgGKdqISECQCABRQ0AIAVFDQAgBCAhTw0AIAAgIEkNDQsgBiAHaiEiAkAgAUUNACAHRQ0AIAYgIU8NACAAICJJDQ4LIAggG6dqISMCQCABRQ0AIAlFDQAgCCAhTw0AIAAgI0kNDwsgCiAdp2ohJAJAIAFFDQAgC0UNACAKICFPDQAgACAkSQ0QCyAMIB+naiElAkAgAUUNACANRQ0AIAwgIU8NACAAICVJDRELAkAgBUUNACAHRQ0AIAYgIE8NACAEICJJDRILAkAgBUUNACAJRQ0AIAggIE8NACAEICNJDRMLAkAgBUUNACALRQ0AIAogIE8NACAEICRJDRQLAkAgBUUNACANRQ0AIAwgIE8NACAEICVJDRULAkAgB0UNACAJRQ0AIAggIk8NACAGICNJDRYLAkAgB0UNACALRQ0AIAogIk8NACAGICRJDRcLAkAgB0UNACANRQ0AIAwgIk8NACAGICVJDRgLAkAgCUUNACALRQ0AIAogI08NACAIICRJDRkLAkAgCUUNACANRQ0AIAwgI08NACAIICVJDRoLAkAgC0UNACANRQ0AIAwgJE8NACAKICVJDRsLIA5BA0kNHCAPQQNJDRwgDkF/aiEgIA9Bf2ohJiAPrSEnIA6tIR0CQAJAAkACQAJAAkACQAJAAkAgBSAHSw0AIA5BAnQhKEIAISkgCCEqIAohKyAEISFBACEsQgAhGANAIAQgDiAYQgF8IhmnICYgGSAnVBsiBWxqISQgBa0gHX4hLSAdQQAgLEF/aiIFIAUgLEsbIgWtfiEuIAQgDiAFbGohJSAYIB1+IS8gKiEHICshCSAMIQtBACEFQgAhGANAICkgGHwiGyAWWg0DIC8gBUEBaiINICAgGEIBfCIwIB1UG618Ih8gFloNBCAuIBh8IBZaDQUgLSAYfCAWWg0GIBsgGloNCCAHQ4/C9b5DAABAQCAEIB+nai0AALNDAAB/Q5UgIUEBIAUgBRtrIAVqLQAAs0MAAH9DlZNDAAAAP5QiMSAhIAVqLQAAIiKzQwAAf0OVIjIgBiAFaiIjLQAAs0MAAH9DlZMiM4yUIDEgMZQgJCAFai0AALNDAAB/Q5UgJSAFai0AALNDAAB/Q5WTQwAAAD+UIjQgNJSSQ1JJnTqSIjWVQzMzsz6UIDFDzcyMv5SSIjEgMUMAAEBAXhtDCtcjPpQgMUMAAEDAXRsgByoCAEM9Clc/lJI4AgAgGyAcWg0JIAlDj8L1vkMAAEBAIDRDzcyMv5QgNCAzlCA1lUMzM7O+lJIiMSAxQwAAQEBeG0MK1yM+lCAxQwAAQMBdGyAJKgIAQz0KVz+UkjgCAAJAIBJBAUcNAEMAAAAAITECQAJAIDJDAAAAv5IiM7xB/////wdxQYCAgPwHTQ0AQwAAAAAhNAwBCyAzQwAAAAAgM0MAAAAAXhsiNCA0kiE0IDNDAAAAAF1FDQAgM4whMQsgMSAxkiExAkACQAJAIBFBf2oOAgIAAQsgMYwhNAwBCyA0IDGTITQLIBsgHloNCyALQwAAgL9DAACAPyA0Q+xROD6UIAsqAgBDhetRP5SSIjEgMUMAAIA/XhsgMUMAAIC/XRs4AgALICMgIjoAACAHQQRqIQcgCUEEaiEJIAtBBGohCyANIQUgMCEYIA4gDUcNAAsgBiAOaiEGICogKGohKiArIChqISsgDCAoaiEMICkgHXwhKSAhIA5qISEgLEEBaiEsIBkhGCAZICdSDQAMJQsLIA5BAnQhKEIAISkgCCEqIAohKyAEISFBACEsQgAhGANAIAQgDiAYQgF8IjanICYgNiAnVBsiBWxqISQgBa0gHX4hLSAdQQAgLEF/aiIFIAUgLEsbIgWtfiEuIAQgDiAFbGohJSAYIB1+IS8gKiEHICshCSAMIQtBACEFQgAhGANAICkgGHwiGyAWWg0CIC8gBUEBaiINICAgGEIBfCIwIB1UG618Ih8gFloNAyAuIBh8IBZaDQQgLSAYfCAWWg0FIBsgGVoNBiAbIBpaDQcgB0OPwvW+QwAAQEAgBCAfp2otAACzQwAAf0OVICFBASAFIAUbayAFai0AALNDAAB/Q5WTQwAAAD+UIjEgISAFai0AACIis0MAAH9DlSIyIAYgBWoiIy0AALNDAAB/Q5WTIjOMlCAxIDGUICQgBWotAACzQwAAf0OVICUgBWotAACzQwAAf0OVk0MAAAA/lCI0IDSUkkNSSZ06kiI1lUMzM7M+lCAxQ83MjL+UkiIxIDFDAABAQF4bQwrXIz6UIDFDAABAwF0bIAcqAgBDPQpXP5SSOAIAIBsgHFoNCCAJQ4/C9b5DAABAQCA0Q83MjL+UIDQgM5QgNZVDMzOzvpSSIjEgMUMAAEBAXhtDCtcjPpQgMUMAAEDAXRsgCSoCAEM9Clc/lJI4AgACQCASQQFHDQBDAAAAACExAkACQCAyQwAAAL+SIjO8Qf////8HcUGAgID8B00NAEMAAAAAITQMAQsgM0MAAAAAIDNDAAAAAF4bIjQgNJIhNCAzQwAAAABdRQ0AIDOMITELIDEgMZIhMQJAAkACQCARQX9qDgICAAELIDGMITQMAQsgNCAxkyE0CyAbIB5aDQogC0MAAIC/QwAAgD8gNEPsUTg+lCALKgIAQ4XrUT+UkiIxIDFDAACAP14bIDFDAACAv10bOAIACyAjICI6AAAgB0EEaiEHIAlBBGohCSALQQRqIQsgDSEFIDAhGCAOIA1HDQALIAYgDmohBiAqIChqISogKyAoaiErIAwgKGohDCApIB18ISkgISAOaiEhICxBAWohLCA2IRggNiAnUQ0kDAALC0GhzZ6hBUHdABCJgICAAAALQaHNnqEFQe4AEImAgIAAAAtBoc2eoQVB+AAQiYCAgAAAC0GhzZ6hBUGCARCJgICAAAALQaHNnqEFQZgBEImAgIAAAAtBoc2eoQVB1QEQiYCAgAAAC0GhzZ6hBUHiARCJgICAAAALQaHNnqEFQZQCEImAgIAAAAtBoc2eoQVBfxCKgICAAAALQaHNnqEFQX8QioCAgAAAC0GhzZ6hBUF/EIqAgIAAAAtBoc2eoQVBfxCKgICAAAALQaHNnqEFQX8QioCAgAAAC0GhzZ6hBUF/EIqAgIAAAAtBoc2eoQVBfxCKgICAAAALQaHNnqEFQX8QioCAgAAAC0GhzZ6hBUF/EIqAgIAAAAtBoc2eoQVBfxCKgICAAAALQaHNnqEFQX8QioCAgAAAC0GhzZ6hBUF/EIqAgIAAAAtBoc2eoQVBfxCKgICAAAALQaHNnqEFQX8QioCAgAAAC0GhzZ6hBUF/EIqAgIAAAAtBoc2eoQVBfxCKgICAAAALQaHNnqEFQX8QioCAgAAAC0GhzZ6hBUF/EIqAgIAAAAtBoc2eoQVBfxCKgICAAAALQaHNnqEFQX8QioCAgAAAC0GhzZ6hBUF/EIqAgIAAAAtBoc2eoQVBfxCKgICAAAALQaHNnqEFQX8QioCAgAAAC0GhzZ6hBUF/EIqAgIAAAAtBoc2eoQVBfxCKgICAAAALQaHNnqEFQX8QioCAgAAAC0GhzZ6hBUF/EIqAgIAAAAsgAUEESQ0AIBdCAoghGCAPsyADlSE3IA6zIAKVITggJrMhAiAgsyE5IBFBAkYhBQNAIAQgFiAOIA9DAAAAACA5IDggACoCAJRDAAAAv5IiMSAxIDleGyAxQwAAAABdGyIxQwAAAAAgAiA3IABBBGoqAgCUQwAAAL+SIjQgNCACXhsgNEMAAAAAXRsiNBCRgICAACE1IAQgFiAOIA8gMUMAAIA/kiA0EJGAgIAAITogBCAWIA4gDyAxQwAAgL+SIDQQkYCAgAAhOyAIIBogDiAPIDEgNBCQgICAACE8IAogHCAOIA8gMSA0EJCAgIAAITNDAAAAACExQwAAAAAhNAJAIDVDAAAAv5IiNbxB/////wdxQYCAgPwHSw0AIDVDAAAAACA1QwAAAABeGyIxIDGSITECQCA1QwAAAABdRQ0AIDWMITQMAQtDAAAAACE0CyAxIDQgNJIiMiAxIDKSIAUbIBFBAUYbITRDAAAAACEDAkAgEkEBRg0AAkAgEUEBRw0AIDFDZmZmv5QhAwwBCyAyQ2ZmZj+UIDVDzcysv5QgBRshAwsCQCA0Q4/CdT1eRQ0AIDxDZmYmP5QgOiA7k0MAAAA/lENmZua+lJIiNSA1lEMzMzM/Q5qZmT8gMyAzQ5qZmT9eG0MAAIA+lEMAAIA/kiAzQ5qZmb9dGyADlCIzIDOUkpEiMUNvEgM6XkUNAEMAAIA/IDGVITJDzczMPyEDAkAgMbwiB0GAgID8B0sNAAJAIDFDzczMP11FDQAgMSEDDAELQ83MzD8gB0HNmbP+A3K+IDFDzczMP14bIQMLIABBDGoiB0MAgLvEQwCAu0QgByoCACAzIDKUIBAgNJQgA0NmZiY/lEMzM7M+kpRDAADwQZQiNJSSIjEgMUMAgLtEXhsgMUMAgLvEXRs4AgAgAEEIaiIHQwCAu8RDAIC7RCAHKgIAIDUgMpQgNJSSIjEgMUMAgLtEXhsgMUMAgLvEXRs4AgALIABBEGohACAYQn98IhhCAFINAAsLAkBBACgCoIbAgABFDQAgFRCLgICAACAUDQAQjICAgAALIBNBEGoQjoCAgAACQEEALQCkgMCAAEEBcUUNAEEAKQPAgsCAACATKQMIIhZRDQBBACAWNwPAgsCAAAsgE0HwAGokgICAgAALqgcFAn8CfgV/AX4CfSOAgICAAEEgayIBJICAgIAAIAEgALwiAkH///8DcUGAgIAEcq0iA0LBoI7iA34iBD4CBCABIARCIIggA0KZq4rbDX58IgQ+AgggASAEQiCIIANCwLvTqQ9+fCIEPgIMIAEgBEIgiCADQtGvneEPfnwiBD4CECABIARCIIggA0KpqpDyBH58IgQ+AhQgASAEQiCIIANC7obmlwp+fCIDPgIYIAEgA0IgiD4CHAJAQZYCIAJBF3YiBWsiBkGXAk8NACAGQQV2IQdBACEIAkAgBkHfAUsNACABQQRqIAdBAnRqKAIAIQgLQgAhBEIAIQMCQCAGQb8BSw0AIAdBAnQgAUEEampBBGo1AgAhAwsgBkEfcSEJAkAgBkGfAUsNACAHQQJ0IAFBBGpqQQhqNQIAIQQLAkACQCAJDQAgA0IghiAIrYQhAwwBCyADQSAgCWuthiAIIAl2rYQgBEHAACAJa62GhCEDC0HWAiAFayIIQR9xIQZCACEKQQAhCQJAAkAgAkGAgIDcA08NAEEAIQgMAQsgAUEEaiAIQQV2IgVBAnQiB2ooAgAhCCACQYCAgNwESQ0AIAcgAUEEampBBGooAgAhCSACQYCAgNwFSQ0AIAVBAnQgAUEEampBCGo1AgAhCgsgCa0hBAJAAkAgBg0AIARCIIYgCK2EIQQMAQsgBEEgIAZrrYYgCCAGdq2EIApBwAAgBmuthoQhBAsgBKdBA3EhBgJAAkAgA0J/VQ0AQgAgA30iAyADeSIEhiIDQjSItSIAQwAQyTmUIANCKIhC/x+DtSILQwAQyTOUIABDAHCVsJSSIANCHIhC/x+DtSIMQwAQyS2UIABDAFBvqpSSIANCEIhC/x+DtUMAEMknlCALQwBwlaqUkpIgAEMAIIwjlCALQwBQb6SUkiAMQwBwlaSUkpKSkiAEp0EXdEGAgID8e3O+lCEAIAZBAWohBgwBCwJAIANQRQ0AQwAAAAAhAAwBCyADIAN5IgSGIgNCNIi1IgBDABDJOZQgA0IoiEL/H4O1IgtDABDJM5QgAEMAcJWwlJIgA0IciEL/H4O1IgxDABDJLZQgAEMAUG+qlJIgA0IQiEL/H4O1QwAQySeUIAtDAHCVqpSSkiAAQwAgjCOUIAtDAFBvpJSSIAxDAHCVpJSSkpKSIASnQRd0QYCAgPwDc76UIQALIAFBIGokgICAgAAgALytQiCGIAathA8LQavzhPoEQQsQiICAgAAAC60BAwF+AX8DfSAAixCYgICAACIBpyICQR50QYCAgIB4cUEAIAJBAXFrIAFCIIinviIDIAOUIgQgBEOrqio9lEMAAAC/kiAEIASUIgUgBCAEQ37yk7SUQwEN0DeSlENhC7a6kpSSlEMAAIA/krwgBCADlCAEQ4iICDyUQ6uqKr6SIAUgBEMd7zg2lEMBDVC5kpSSlCADkrwiAnNxcyACc74iBIwgBCAAQwAAAABdGwsLpgQCAEGAgMAACxQ8c3RkLnJ0PgAAAAD0////AAAAAABBoIDAAAuABAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+  const bytes = Uint8Array.from(atob(WASM_B64), c => c.charCodeAt(0));
+  document.getElementById("framesize").textContent = (bytes.length / 1024).toFixed(1) + " kB";
+
+  let instance;
+  try {
+    const mod = await WebAssembly.compile(bytes);
+    instance = await WebAssembly.instantiate(mod, {});
+  } catch (err) { return fail("Could not load the Blood module: " + err.message); }
+  const e = instance.exports;
+  if (typeof e.__wasm_call_ctors === "function") e.__wasm_call_ctors();
+
+  const W = 1000, H = 562.5;
+  const MAXP = 2048;
+  const GW = 256, GH = 144;            // default surface/render grid (16:9)
+  const MAX_SGW = 512, MAX_SGH = 288;  // max surface grid (2x)
+  const MAX_SURF_CELLS = MAX_SGW * MAX_SGH;
+  const BASE_IGW = 128, BASE_IGH = 72; // impulse base resolution (16:9)
+  const MAX_IGW = 256, MAX_IGH = 144;
+  const MAX_CELLS = MAX_IGW * MAX_IGH;
+
+  const psPtr = e.blood_alloc(MAXP * 4 * 4, 16) >>> 0;
+  const fieldPtr = e.blood_alloc(MAX_SURF_CELLS * 4, 16) >>> 0;
+  const tmpPtr = e.blood_alloc(MAX_SURF_CELLS * 4, 16) >>> 0;
+  const outPtr = e.blood_alloc(MAX_SURF_CELLS * 4, 16) >>> 0;
+  const lumaPtr = e.blood_alloc(MAX_CELLS, 16) >>> 0;
+  const prevPtr = e.blood_alloc(MAX_CELLS, 16) >>> 0;
+  const flowxPtr = e.blood_alloc(MAX_CELLS * 4, 16) >>> 0;
+  const flowyPtr = e.blood_alloc(MAX_CELLS * 4, 16) >>> 0;
+  const zmapPtr = e.blood_alloc(MAX_CELLS * 4, 16) >>> 0;
+  if (!psPtr || !fieldPtr || !tmpPtr || !outPtr || !lumaPtr || !prevPtr || !flowxPtr || !flowyPtr || !zmapPtr) return fail("Wasm allocation failed.");
+  const ps = new Float32Array(e.memory.buffer, psPtr, MAXP * 4);
+  const field = new Float32Array(e.memory.buffer, fieldPtr, MAX_SURF_CELLS);
+  const tmp = new Float32Array(e.memory.buffer, tmpPtr, MAX_SURF_CELLS);
+  const surface = new Uint8Array(e.memory.buffer, outPtr, MAX_SURF_CELLS * 4);
+  const luma = new Uint8Array(e.memory.buffer, lumaPtr, MAX_CELLS);
+  const prev = new Uint8Array(e.memory.buffer, prevPtr, MAX_CELLS);
+  const flowx = new Float32Array(e.memory.buffer, flowxPtr, MAX_CELLS);
+  const flowy = new Float32Array(e.memory.buffer, flowyPtr, MAX_CELLS);
+  const zmap = new Float32Array(e.memory.buffer, zmapPtr, MAX_CELLS);
+  e.liquid_init(psPtr, MAXP * 4, W, H, 7);
+
+  let active = 900;
+  let strength = 1.0;
+  let viscosity = 0.08;
+  let gravity = 520.0;
+  let stirForce = 1.0;
+  let pullForce = 1.0;
+  let clickForce = 1.0;
+  let impulseMode = 0;
+  let zMode = 0;
+  let igw = 64, igh = 36, resScale = 0.5;
+  let sgw = GW, sgh = GH, simScale = 1.0;
+  let bevelHeight = 1.0;
+  let lastProcessedTime = -1;
+  const impulseCanvas = document.createElement("canvas");
+  const ictx = impulseCanvas.getContext("2d", { willReadFrequently: true });
+  function resetVideoBuffers() {
+    prev.fill(0, 0, MAX_CELLS);
+    flowx.fill(0, 0, MAX_CELLS);
+    flowy.fill(0, 0, MAX_CELLS);
+    zmap.fill(0, 0, MAX_CELLS);
+    lastProcessedTime = -1;
+  }
+  function setImpulseRes(scale) {
+    resScale = scale;
+    igw = Math.max(8, Math.round(BASE_IGW * scale));
+    igh = Math.max(8, Math.round(BASE_IGH * scale));
+    impulseCanvas.width = igw;
+    impulseCanvas.height = igh;
+    resetVideoBuffers();
+    document.getElementById("resVal").textContent = scale.toFixed(2) + "× · " + igw + "×" + igh;
+  }
+  setImpulseRes(0.5);
+  function setSimGrid(scale) {
+    simScale = scale;
+    sgw = Math.max(32, Math.round(GW * scale));
+    sgh = Math.max(18, Math.round(GH * scale));
+    surface.fill(0, 0, sgw * sgh * 4);
+    document.getElementById("simResVal").textContent = scale.toFixed(2) + "× · " + sgw + "×" + sgh;
+    if (renderer) renderer.setGrid(sgw, sgh);
+  }
+
+  const VERT = `#version 300 es
+void main() {
+  vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
+  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+}`;
+
+  const FRAG = `#version 300 es
+precision highp float;
+precision highp int;
+uniform sampler2D surface;
+uniform vec2 resolution;
+uniform int look;
+uniform float dark;
+uniform float bevel;
+out vec4 color;
+
+float hash21(vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
+
+void main() {
+  vec2 px = vec2(gl_FragCoord.x, resolution.y - gl_FragCoord.y);
+  vec2 uv = px / resolution;
+  vec4 s = texture(surface, uv);
+  float grain = (hash21(floor(px * 0.72)) - 0.5) * 0.028;
+  float dust = smoothstep(0.9965, 1.0, hash21(floor(px / 3.0))) * 0.16;
+  vec3 paper = mix(vec3(0.956, 0.936, 0.898), vec3(0.078, 0.070, 0.066), dark);
+  vec3 dustCol = mix(vec3(0.09, 0.04, 0.03), vec3(0.85, 0.78, 0.70), dark);
+  paper = paper - grain * mix(1.0, 0.55, dark) + dustCol * dust;
+
+  float shadow = texture(surface, uv + vec2(5.0, 9.0) / resolution).a;
+  paper *= 1.0 - 0.22 * smoothstep(0.08, 0.7, shadow) * mix(1.0, 0.55, dark);
+
+  float wet = smoothstep(0.045, 0.33, s.a);
+  if (wet <= 0.001) { color = vec4(paper, 1.0); return; }
+
+  vec3 raw = s.rgb * 2.0 - 1.0;
+  raw.xy *= bevel;
+  vec3 n = normalize(raw);
+  vec3 V = vec3(0.0, 0.0, 1.0);
+  vec3 L = normalize(vec3(-0.46, -0.72, 0.52));
+  float diff = max(dot(n, L), 0.0);
+  vec3 R = reflect(-L, n);
+  float spec = pow(max(dot(R, V), 0.0), 46.0);
+  float sheen = pow(max(dot(R, V), 0.0), 8.0);
+  float rim = pow(1.0 - clamp(n.z, 0.0, 1.0), 2.2);
+
+  vec3 ink;
+  if (look == 1) {
+    vec3 refl = reflect(-V, n);
+    vec2 q = uv * 2.0 - 1.0;
+    vec2 dir = q * vec2(0.85, 1.05) + refl.xy * 1.05;
+    float sky = smoothstep(-0.65, 0.30, dir.y + 0.12);
+    float horizon = 1.0 - smoothstep(0.0, 0.11, abs(dir.y - 0.10));
+    float darkBand = 1.0 - smoothstep(0.0, 0.12, abs(dir.y - 0.72));
+    float streak = 1.0 - smoothstep(0.0, 0.22, abs(dir.x * 0.75 - dir.y * 0.4 - 0.08));
+    float streak2 = 1.0 - smoothstep(0.0, 0.08, abs(dir.x * 0.75 - dir.y * 0.4 + 0.34));
+    vec3 chrome = mix(vec3(0.14, 0.20, 0.28), vec3(0.76, 0.85, 0.95), sky);
+    chrome = mix(chrome, vec3(0.99, 0.97, 0.92), horizon * 0.80);
+    chrome = mix(chrome, vec3(0.045, 0.07, 0.105), darkBand * 0.80);
+    chrome += vec3(0.95, 0.97, 1.0) * streak * 0.32;
+    chrome += vec3(0.74, 0.87, 1.0) * streak2 * 0.20;
+    float fres = pow(1.0 - clamp(n.z, 0.0, 1.0), 2.2);
+    chrome += vec3(0.55, 0.75, 0.96) * fres * 0.46;
+    chrome += vec3(1.0) * (spec * 1.5 + sheen * 0.42);
+    chrome = mix(chrome * vec3(0.84, 0.92, 1.0), vec3(1.0), 0.22 * spec);
+    ink = chrome;
+  } else {
+    vec3 deep = vec3(0.32, 0.008, 0.045);
+    vec3 mid = vec3(0.82, 0.03, 0.10);
+    vec3 hot = vec3(1.0, 0.36, 0.28);
+    ink = mix(deep, mid, clamp(diff * 0.75 + 0.32, 0.0, 1.0));
+    ink = mix(ink, hot, clamp(rim * 0.55 + sheen * 0.30, 0.0, 1.0));
+    ink *= 0.88 + 0.28 * s.a;
+    ink *= 1.04 - 0.26 * clamp(uv.y * 0.9 + 0.1, 0.0, 1.0);
+    ink += vec3(1.0, 0.94, 0.86) * (spec * 1.1 + sheen * 0.12);
+  }
+
+  color = vec4(mix(paper, ink, wet), 1.0);
+}`;
+
+  const WGSL = `
+struct U {
+  resolution: vec2f,
+  look: f32,
+  dark: f32,
+  bevel: f32,
+};
+@group(0) @binding(0) var surfaceTex: texture_2d<f32>;
+@group(0) @binding(1) var surfaceSamp: sampler;
+@group(0) @binding(2) var<uniform> u: U;
+
+struct VOut { @builtin(position) pos: vec4f };
+
+@vertex
+fn vs(@builtin(vertex_index) idx: u32) -> VOut {
+  var p = vec2f(f32((idx << 1u) & 2u), f32(idx & 2u));
+  var out: VOut;
+  out.pos = vec4f(p * 2.0 - 1.0, 0.0, 1.0);
+  return out;
+}
+
+fn hash21(p: vec2f) -> f32 {
+  var q = fract(p * vec2f(123.34, 456.21));
+  q += dot(q, q + 45.32);
+  return fract(q.x * q.y);
+}
+
+@fragment
+fn fs(@builtin(position) pos: vec4f) -> @location(0) vec4f {
+  let resolution = u.resolution;
+  let px = pos.xy;
+  let uv = px / resolution;
+  let s = textureSample(surfaceTex, surfaceSamp, uv);
+  let grain = (hash21(floor(px * 0.72)) - 0.5) * 0.028;
+  let dust = smoothstep(0.9965, 1.0, hash21(floor(px / 3.0))) * 0.16;
+  var paper = mix(vec3f(0.956, 0.936, 0.898), vec3f(0.078, 0.070, 0.066), u.dark);
+  let dustCol = mix(vec3f(0.09, 0.04, 0.03), vec3f(0.85, 0.78, 0.70), u.dark);
+  paper = paper - grain * mix(1.0, 0.55, u.dark) + dustCol * dust;
+  let shadow = textureSample(surfaceTex, surfaceSamp, uv + vec2f(5.0, 9.0) / resolution).a;
+  paper *= 1.0 - 0.22 * smoothstep(0.08, 0.7, shadow) * mix(1.0, 0.55, u.dark);
+  let wet = smoothstep(0.045, 0.33, s.a);
+  if (wet <= 0.001) { return vec4f(paper, 1.0); }
+  var raw = s.rgb * 2.0 - 1.0;
+  raw = vec3f(raw.x * u.bevel, raw.y * u.bevel, raw.z);
+  let n = normalize(raw);
+  let V = vec3f(0.0, 0.0, 1.0);
+  let L = normalize(vec3f(-0.46, -0.72, 0.52));
+  let diff = max(dot(n, L), 0.0);
+  let R = reflect(-L, n);
+  let spec = pow(max(dot(R, V), 0.0), 46.0);
+  let sheen = pow(max(dot(R, V), 0.0), 8.0);
+  let rim = pow(1.0 - clamp(n.z, 0.0, 1.0), 2.2);
+  var ink: vec3f;
+  if (u.look > 0.5) {
+    let refl = reflect(-V, n);
+    let q = uv * 2.0 - 1.0;
+    let dir = q * vec2f(0.85, 1.05) + refl.xy * 1.05;
+    let sky = smoothstep(-0.65, 0.30, dir.y + 0.12);
+    let horizon = 1.0 - smoothstep(0.0, 0.11, abs(dir.y - 0.10));
+    let darkBand = 1.0 - smoothstep(0.0, 0.12, abs(dir.y - 0.72));
+    let streak = 1.0 - smoothstep(0.0, 0.22, abs(dir.x * 0.75 - dir.y * 0.4 - 0.08));
+    let streak2 = 1.0 - smoothstep(0.0, 0.08, abs(dir.x * 0.75 - dir.y * 0.4 + 0.34));
+    var chrome = mix(vec3f(0.14, 0.20, 0.28), vec3f(0.76, 0.85, 0.95), sky);
+    chrome = mix(chrome, vec3f(0.99, 0.97, 0.92), horizon * 0.80);
+    chrome = mix(chrome, vec3f(0.045, 0.07, 0.105), darkBand * 0.80);
+    chrome += vec3f(0.95, 0.97, 1.0) * streak * 0.32;
+    chrome += vec3f(0.74, 0.87, 1.0) * streak2 * 0.20;
+    let fres = pow(1.0 - clamp(n.z, 0.0, 1.0), 2.2);
+    chrome += vec3f(0.55, 0.75, 0.96) * fres * 0.46;
+    chrome += vec3f(1.0) * (spec * 1.5 + sheen * 0.42);
+    chrome = mix(chrome * vec3f(0.84, 0.92, 1.0), vec3f(1.0), 0.22 * spec);
+    ink = chrome;
+  } else {
+    let deep = vec3f(0.32, 0.008, 0.045);
+    let mid = vec3f(0.82, 0.03, 0.10);
+    let hot = vec3f(1.0, 0.36, 0.28);
+    ink = mix(deep, mid, clamp(diff * 0.75 + 0.32, 0.0, 1.0));
+    ink = mix(ink, hot, clamp(rim * 0.55 + sheen * 0.30, 0.0, 1.0));
+    ink *= 0.88 + 0.28 * s.a;
+    ink *= 1.04 - 0.26 * clamp(uv.y * 0.9 + 0.1, 0.0, 1.0);
+    ink += vec3f(1.0, 0.94, 0.86) * (spec * 1.1 + sheen * 0.12);
+  }
+  return vec4f(mix(paper, ink, wet), 1.0);
+}`;
+
+  function setupWebGL2(candidate) {
+    let gl;
+    try {
+      gl = candidate.getContext("webgl2", { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: "high-performance" });
+    } catch { return null; }
+    if (!gl) return null;
+    function compile(type, src) {
+      const sh = gl.createShader(type);
+      if (!sh) return null;
+      gl.shaderSource(sh, src);
+      gl.compileShader(sh);
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+        try { gl.deleteShader(sh); } catch {}
+        return null;
+      }
+      return sh;
+    }
+    const vs = compile(gl.VERTEX_SHADER, VERT);
+    const fs = compile(gl.FRAGMENT_SHADER, FRAG);
+    if (!vs || !fs) return null;
+    const prog = gl.createProgram();
+    if (!prog) return null;
+    gl.attachShader(prog, vs);
+    gl.attachShader(prog, fs);
+    gl.linkProgram(prog);
+    gl.deleteShader(vs);
+    gl.deleteShader(fs);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      try { gl.deleteProgram(prog); } catch {}
+      return null;
+    }
+    gl.useProgram(prog);
+    let gridW = GW, gridH = GH;
+    let tex = null;
+    gl.activeTexture(gl.TEXTURE0);
+    function resizeTexture(w, h) {
+      if (tex) { try { gl.deleteTexture(tex); } catch {} }
+      gridW = w; gridH = h;
+      tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h);
+    }
+    resizeTexture(GW, GH);
+    gl.uniform1i(gl.getUniformLocation(prog, "surface"), 0);
+    const uRes = gl.getUniformLocation(prog, "resolution");
+    const uLook = gl.getUniformLocation(prog, "look");
+    const uDark = gl.getUniformLocation(prog, "dark");
+    const uBevel = gl.getUniformLocation(prog, "bevel");
+    return {
+      kind: "webgl2",
+      resize() {
+        gl.viewport(0, 0, candidate.width, candidate.height);
+        gl.uniform2f(uRes, candidate.width, candidate.height);
+      },
+      setLook(look) {
+        gl.useProgram(prog);
+        gl.uniform1i(uLook, look);
+      },
+      setTheme(dark) {
+        gl.useProgram(prog);
+        gl.uniform1f(uDark, dark ? 1.0 : 0.0);
+      },
+      setBevel(v) {
+        gl.useProgram(prog);
+        gl.uniform1f(uBevel, v);
+      },
+      setGrid(w, h) {
+        if (w === gridW && h === gridH) return;
+        gl.useProgram(prog);
+        resizeTexture(w, h);
+      },
+      draw(surfaceBytes) {
+        gl.viewport(0, 0, candidate.width, candidate.height);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gridW, gridH, gl.RGBA, gl.UNSIGNED_BYTE, surfaceBytes);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
+    };
+  }
+
+  function setupCanvas2D(candidate) {
+    let ctx;
+    try { ctx = candidate.getContext("2d", { alpha: false }); } catch { ctx = null; }
+    if (!ctx) return null;
+    const off = document.createElement("canvas");
+    const octx = off.getContext("2d");
+    if (!octx) return null;
+    let gridW = GW, gridH = GH;
+    off.width = gridW;
+    off.height = gridH;
+    let img = octx.createImageData(gridW, gridH);
+    let data = img.data;
+    let lookMode = 0;
+    let darkMode = false;
+    let bevelValue = 1.0;
+    function makeGrain(r, g, b) {
+      const tile = document.createElement("canvas");
+      tile.width = 64;
+      tile.height = 64;
+      const tctx = tile.getContext("2d");
+      if (!tctx) return { canvas: tile, ctx: null };
+      const tdata = tctx.createImageData(64, 64);
+      for (let i = 0; i < 64 * 64; i++) {
+        let h = (i * 2654435761) >>> 0;
+        h = (h ^ (h >>> 15)) >>> 0;
+        h = (Math.imul(h, 2246822519) >>> 0);
+        const n = (h & 255) / 255 - 0.5;
+        const o = i * 4;
+        tdata.data[o] = r;
+        tdata.data[o + 1] = g;
+        tdata.data[o + 2] = b;
+        tdata.data[o + 3] = Math.abs(n) * 34;
+      }
+      tctx.putImageData(tdata, 0, 0);
+      return { canvas: tile, ctx: tctx };
+    }
+    const grainDark = makeGrain(35, 28, 24);
+    const grainLight = makeGrain(238, 226, 208);
+    let pattern = null;
+    let patternDark = null;
+    const clamp = (v, lo, hi) => v < lo ? lo : v > hi ? hi : v;
+    const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+    const invLenL = 1 / Math.sqrt(0.46 * 0.46 + 0.72 * 0.72 + 0.52 * 0.52);
+    const Lx = -0.46 * invLenL, Ly = -0.72 * invLenL, Lz = 0.52 * invLenL;
+    return {
+      kind: "canvas2d",
+      resize() {
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
+        try {
+          pattern = grainDark.ctx ? ctx.createPattern(grainDark.canvas, "repeat") : null;
+          patternDark = grainLight.ctx ? ctx.createPattern(grainLight.canvas, "repeat") : null;
+        } catch { pattern = null; patternDark = null; }
+      },
+      setLook(look) { lookMode = look; },
+      setTheme(dark) { darkMode = !!dark; },
+      setBevel(v) { bevelValue = v; },
+      setGrid(w, h) {
+        gridW = w; gridH = h;
+        off.width = w; off.height = h;
+        img = octx.createImageData(w, h);
+        data = img.data;
+      },
+      draw(surfaceBytes) {
+        const n = gridW * gridH;
+        for (let i = 0; i < n; i++) {
+          const o = i * 4;
+          const alpha = surfaceBytes[o + 3];
+          if (alpha === 0) { data[o + 3] = 0; continue; }
+          const th = alpha / 255;
+          const wet = sstep(0.045, 0.33, th);
+          if (wet <= 0.001) { data[o + 3] = 0; continue; }
+          let nx = surfaceBytes[o] / 255 * 2 - 1;
+          let ny = surfaceBytes[o + 1] / 255 * 2 - 1;
+          let nz = surfaceBytes[o + 2] / 255 * 2 - 1;
+          nx *= bevelValue; ny *= bevelValue;
+          const nl = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+          nx /= nl; ny /= nl; nz /= nl;
+          const ndl = nx * Lx + ny * Ly + nz * Lz;
+          const diff = Math.max(0, ndl);
+          const d2 = 2 * ndl;
+          const rx = -Lx + d2 * nx, ry = -Ly + d2 * ny, rz = -Lz + d2 * nz;
+          const rv = Math.max(0, rz);
+          const spec = Math.pow(rv, 46);
+          const sheen = Math.pow(rv, 8);
+          const rim = Math.pow(1 - clamp(nz, 0, 1), 2.2);
+          let cr, cg, cb;
+          if (lookMode === 1) {
+            const u = ((i % gridW) + 0.5) / gridW;
+            const v = (Math.floor(i / gridW) + 0.5) / gridH;
+            const qx = u * 2 - 1, qy = v * 2 - 1;
+            const dirx = qx * 0.85 + 2 * nz * nx * 1.05;
+            const diry = qy * 1.05 + 2 * nz * ny * 1.05;
+            const sky = sstep(-0.65, 0.30, diry + 0.12);
+            const horizon = 1 - sstep(0.0, 0.11, Math.abs(diry - 0.10));
+            const darkBand = 1 - sstep(0.0, 0.12, Math.abs(diry - 0.72));
+            const streak = 1 - sstep(0.0, 0.22, Math.abs(dirx * 0.75 - diry * 0.4 - 0.08));
+            const streak2 = 1 - sstep(0.0, 0.08, Math.abs(dirx * 0.75 - diry * 0.4 + 0.34));
+            cr = 0.14 + (0.76 - 0.14) * sky;
+            cg = 0.20 + (0.85 - 0.20) * sky;
+            cb = 0.28 + (0.95 - 0.28) * sky;
+            let t = horizon * 0.80;
+            cr += (0.99 - cr) * t; cg += (0.97 - cg) * t; cb += (0.92 - cb) * t;
+            t = darkBand * 0.80;
+            cr += (0.045 - cr) * t; cg += (0.07 - cg) * t; cb += (0.105 - cb) * t;
+            cr += 0.95 * streak * 0.32; cg += 0.97 * streak * 0.32; cb += streak * 0.32;
+            cr += 0.74 * streak2 * 0.20; cg += 0.87 * streak2 * 0.20; cb += streak2 * 0.20;
+            const fres = Math.pow(1 - clamp(nz, 0, 1), 2.2);
+            cr += 0.55 * fres * 0.46; cg += 0.75 * fres * 0.46; cb += 0.96 * fres * 0.46;
+            const sp = spec * 1.5 + sheen * 0.42;
+            cr += sp; cg += sp; cb += sp;
+            const w = 0.22 * spec;
+            cr = (cr * 0.84) * (1 - w) + w;
+            cg = (cg * 0.92) * (1 - w) + w;
+            cb = (cb * 1.00) * (1 - w) + w;
+          } else {
+            const t1 = clamp(diff * 0.75 + 0.32, 0, 1);
+            cr = 0.32 + (0.82 - 0.32) * t1;
+            cg = 0.008 + (0.03 - 0.008) * t1;
+            cb = 0.045 + (0.10 - 0.045) * t1;
+            const t2 = clamp(rim * 0.55 + sheen * 0.30, 0, 1);
+            cr += (1.0 - cr) * t2;
+            cg += (0.36 - cg) * t2;
+            cb += (0.28 - cb) * t2;
+            const uy = (Math.floor(i / gridW) + 0.5) / gridH;
+            const k = (0.88 + 0.28 * th) * (1.04 - 0.26 * clamp(uy * 0.9 + 0.1, 0, 1));
+            cr *= k; cg *= k; cb *= k;
+            const sp = spec * 1.1 + sheen * 0.12;
+            cr += sp; cg += 0.94 * sp; cb += 0.86 * sp;
+          }
+          data[o] = cr * 255;
+          data[o + 1] = cg * 255;
+          data[o + 2] = cb * 255;
+          data[o + 3] = wet * 255;
+        }
+        octx.putImageData(img, 0, 0);
+        const w = candidate.width, h = candidate.height;
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.fillStyle = darkMode ? "#14110f" : "#f4efe5";
+        ctx.fillRect(0, 0, w, h);
+        const pat = darkMode ? patternDark : pattern;
+        if (pat) {
+          ctx.globalAlpha = darkMode ? 0.30 : 0.45;
+          ctx.fillStyle = pat;
+          ctx.fillRect(0, 0, w, h);
+          ctx.globalAlpha = 1;
+        }
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(off, 0, 0, w, h);
+      }
+    };
+  }
+
+  async function setupWebGPU(candidate) {
+    if (!navigator.gpu) return null;
+    try {
+      const adapter = await (navigator.gpu.requestAdapter({ powerPreference: "high-performance" }).catch(() => null) || navigator.gpu.requestAdapter());
+      if (!adapter) return null;
+      const device = await adapter.requestDevice();
+      const ctx = candidate.getContext("webgpu");
+      if (!ctx) return null;
+      const format = navigator.gpu.getPreferredCanvasFormat();
+      ctx.configure({ device, format, alphaMode: "opaque" });
+      const module = device.createShaderModule({ code: WGSL });
+      if (typeof module.getCompilationInfo === "function") {
+        const info = await module.getCompilationInfo();
+        if (info && info.messages && info.messages.some(m => m.type === "error")) return null;
+      }
+      device.pushErrorScope("validation");
+      const pipeline = device.createRenderPipeline({
+        layout: "auto",
+        vertex: { module, entryPoint: "vs" },
+        fragment: { module, entryPoint: "fs", targets: [{ format }] },
+        primitive: { topology: "triangle-list" }
+      });
+      const sampler = device.createSampler({ magFilter: "linear", minFilter: "linear" });
+      const uniformBuffer = device.createBuffer({ size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+      const uniformData = new Float32Array(8);
+      let lookValue = 0;
+      let darkValue = 0;
+      let bevelValue = 1.0;
+      let gridW = GW, gridH = GH;
+      let texture = null;
+      let bindGroup = null;
+      const bindLayout = pipeline.getBindGroupLayout(0);
+      function rebuildTarget(w, h) {
+        if (texture) { try { texture.destroy(); } catch {} }
+        gridW = w; gridH = h;
+        texture = device.createTexture({
+          size: [w, h, 1],
+          format: "rgba8unorm",
+          usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST
+        });
+        bindGroup = device.createBindGroup({
+          layout: bindLayout,
+          entries: [
+            { binding: 0, resource: texture.createView() },
+            { binding: 1, resource: sampler },
+            { binding: 2, resource: { buffer: uniformBuffer } }
+          ]
+        });
+      }
+      rebuildTarget(GW, GH);
+      const gpuErr = await device.popErrorScope();
+      if (gpuErr) return null;
+      function pushUniform() {
+        uniformData[0] = candidate.width;
+        uniformData[1] = candidate.height;
+        uniformData[2] = lookValue;
+        uniformData[3] = darkValue;
+        uniformData[4] = bevelValue;
+        device.queue.writeBuffer(uniformBuffer, 0, uniformData);
+      }
+      return {
+        kind: "webgpu",
+        resize() {
+          ctx.configure({ device, format, alphaMode: "opaque" });
+          pushUniform();
+        },
+        setLook(look) {
+          lookValue = look;
+          pushUniform();
+        },
+        setTheme(dark) {
+          darkValue = dark ? 1 : 0;
+          pushUniform();
+        },
+        setBevel(v) {
+          bevelValue = v;
+          pushUniform();
+        },
+        setGrid(w, h) {
+          if (w === gridW && h === gridH) return;
+          rebuildTarget(w, h);
+        },
+        draw(surfaceBytes) {
+          device.queue.writeTexture(
+            { texture },
+            surfaceBytes,
+            { bytesPerRow: gridW * 4, rowsPerImage: gridH },
+            { width: gridW, height: gridH, depthOrArrayLayers: 1 }
+          );
+          const encoder = device.createCommandEncoder();
+          const pass = encoder.beginRenderPass({
+            colorAttachments: [{
+              view: ctx.getCurrentTexture().createView(),
+              clearValue: { r: 0.956, g: 0.936, b: 0.898, a: 1 },
+              loadOp: "clear",
+              storeOp: "store"
+            }]
+          });
+          pass.setPipeline(pipeline);
+          pass.setBindGroup(0, bindGroup);
+          pass.draw(3);
+          pass.end();
+          device.queue.submit([encoder.finish()]);
+        }
+      };
+    } catch { return null; }
+  }
+
+  function makeFreshCanvas(template) {
+    const c = document.createElement("canvas");
+    for (const attr of Array.from(template.attributes)) {
+      if (attr.name === "width" || attr.name === "height") continue;
+      c.setAttribute(attr.name, attr.value);
+    }
+    return c;
+  }
+
+  const themeBtn = document.getElementById("themeBtn");
+  const themeMq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+  let themeMode = "auto";
+  try {
+    const saved = localStorage.getItem("bad-apple-theme");
+    if (saved === "auto" || saved === "light" || saved === "dark") themeMode = saved;
+  } catch {}
+  let systemDark = !!(themeMq && themeMq.matches);
+  let themeDark = false;
+  function applyTheme() {
+    themeDark = themeMode === "dark" || (themeMode === "auto" && systemDark);
+    document.body.dataset.theme = themeDark ? "dark" : "light";
+    const effective = themeDark ? "dark" : "light";
+    themeBtn.textContent = "theme: " + themeMode + (themeMode === "auto" ? " (" + effective + ")" : "");
+    themeBtn.setAttribute("aria-label", "Theme " + themeMode + ", currently " + effective + ". Click to cycle auto, light, dark.");
+    if (renderer) renderer.setTheme(themeDark);
+  }
+  themeBtn.addEventListener("click", () => {
+    themeMode = themeMode === "auto" ? "light" : themeMode === "light" ? "dark" : "auto";
+    try { localStorage.setItem("bad-apple-theme", themeMode); } catch {}
+    applyTheme();
+  });
+  if (themeMq) {
+    const onSystemTheme = (e) => { systemDark = e.matches; if (themeMode === "auto") applyTheme(); };
+    if (typeof themeMq.addEventListener === "function") themeMq.addEventListener("change", onSystemTheme);
+    else if (typeof themeMq.addListener === "function") themeMq.addListener(onSystemTheme);
+  }
+
+  let canvas = document.getElementById("liquid");
+  let renderer = null;
+  let rendererKind = "";
+  let resizeObs = null;
+  const renderBtn = document.getElementById("renderBtn");
+  const backendEl = document.getElementById("backend");
+  let look = 0;
+
+  function rendererLabel(kind) {
+    return kind === "webgpu" ? "WebGPU" : kind === "canvas2d" ? "Canvas2D" : "WebGL2";
+  }
+  function rendererOrder() {
+    return navigator.gpu ? ["webgl2", "canvas2d", "webgpu"] : ["webgl2", "canvas2d"];
+  }
+  function updateRendererUi() {
+    const label = rendererLabel(rendererKind);
+    renderBtn.textContent = "renderer: " + label;
+    backendEl.textContent = label;
+    document.body.dataset.renderer = rendererKind;
+  }
+  function bindPointer(c) {
+    c.addEventListener("pointerenter", (ev) => {
+      const p = toWorld(ev, c); mx = p.x; my = p.y;
+    });
+    c.addEventListener("pointermove", (ev) => {
+      const p = toWorld(ev, c);
+      pdx += p.x - mx; pdy += p.y - my;
+      mx = p.x; my = p.y;
+    });
+    c.addEventListener("pointerdown", (ev) => {
+      const p = toWorld(ev, c); mx = p.x; my = p.y;
+      try { c.setPointerCapture(ev.pointerId); } catch {}
+      down = true;
+      e.liquid_splash(psPtr, active * 4, mx, my, clickForce);
+    });
+    const release = () => { down = false; };
+    c.addEventListener("pointerup", release);
+    c.addEventListener("pointercancel", release);
+    c.addEventListener("pointerleave", release);
+    c.addEventListener("blur", release);
+  }
+  async function mountRenderer(kind) {
+    const fresh = makeFreshCanvas(canvas);
+    let r = null;
+    if (kind === "webgl2") r = setupWebGL2(fresh);
+    else if (kind === "canvas2d") r = setupCanvas2D(fresh);
+    else if (kind === "webgpu") r = await setupWebGPU(fresh);
+    if (!r) return false;
+    canvas.replaceWith(fresh);
+    canvas = fresh;
+    renderer = r;
+    rendererKind = kind;
+    bindPointer(canvas);
+    if (resizeObs) resizeObs.disconnect();
+    resizeObs = new ResizeObserver(resize);
+    resizeObs.observe(canvas);
+    renderer.resize();
+    renderer.setLook(look);
+    renderer.setTheme(themeDark);
+    renderer.setGrid(sgw, sgh);
+    renderer.setBevel(bevelHeight);
+    resize();
+    updateRendererUi();
+    return true;
+  }
+  async function cycleRenderer() {
+    renderBtn.disabled = true;
+    const order = rendererOrder();
+    let idx = order.indexOf(rendererKind);
+    if (idx < 0) idx = 0;
+    for (let step = 1; step <= order.length; step++) {
+      const next = order[(idx + step) % order.length];
+      if (await mountRenderer(next)) break;
+    }
+    renderBtn.disabled = false;
+  }
+  renderBtn.addEventListener("click", () => { cycleRenderer().catch(() => { renderBtn.disabled = false; }); });
+
+  let lookButtons = Array.from(document.querySelectorAll(".switch button"));
+  function setLook(mode) {
+    const name = mode === "chrome" ? "chrome" : "red";
+    look = name === "chrome" ? 1 : 0;
+    document.body.dataset.look = name;
+    for (const b of lookButtons) b.setAttribute("aria-pressed", String(b.dataset.look === name));
+    if (renderer) renderer.setLook(look);
+  }
+  for (const b of lookButtons) b.addEventListener("click", () => setLook(b.dataset.look));
+
+  function resize() {
+    if (!canvas) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = Math.max(1, Math.round(canvas.clientWidth * dpr));
+    const h = Math.max(1, Math.round(canvas.clientHeight * dpr));
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+    if (renderer) renderer.resize();
+  }
+
+  let mx = W * 0.5, my = H * 0.5;
+  let pdx = 0, pdy = 0;
+  let down = false;
+  function toWorld(ev, c) {
+    const r = c.getBoundingClientRect();
+    return {
+      x: (ev.clientX - r.left) / Math.max(1, r.width) * W,
+      y: (ev.clientY - r.top) / Math.max(1, r.height) * H
+    };
+  }
+
+  // Initial renderer selection
+  const force2d = location.hash === "#2d" || new URLSearchParams(location.search).get("renderer") === "2d";
+  if (force2d) {
+    await mountRenderer("canvas2d");
+  } else {
+    if (!(await mountRenderer("webgl2"))) {
+      if (!(await mountRenderer("canvas2d"))) {
+        if (!(await mountRenderer("webgpu"))) return fail("This demo needs WebGL2, WebGPU, or Canvas2D.");
+      }
+    }
+  }
+  setLook("red");
+  applyTheme();
+  if (!resizeObs) {
+    resizeObs = new ResizeObserver(resize);
+    resizeObs.observe(canvas);
+  }
+  resize();
+
+  // Video source + playback
+  const video = document.getElementById("source");
+  const videoFile = document.getElementById("videoFile");
+  const playBtn = document.getElementById("playBtn");
+  const restartBtn = document.getElementById("restartBtn");
+  const muteBtn = document.getElementById("muteBtn");
+  const seekInput = document.getElementById("seek");
+  const timeLabel = document.getElementById("timeLabel");
+  const loopChk = document.getElementById("loopChk");
+  const statusEl = document.getElementById("status");
+  let seeking = false;
+  video.loop = loopChk.checked;
+  function formatTime(t) {
+    if (!Number.isFinite(t) || t < 0) return "0:00";
+    const s = Math.floor(t % 60);
+    const m = Math.floor(t / 60);
+    return m + ":" + String(s).padStart(2, "0");
+  }
+  function updateTransport() {
+    const dur = Number.isFinite(video.duration) ? video.duration : 0;
+    const cur = Number.isFinite(video.currentTime) ? video.currentTime : 0;
+    if (dur > 0 && Number.isFinite(video.duration)) {
+      if (seekInput.disabled) seekInput.disabled = false;
+      seekInput.max = String(dur);
+      if (!seeking) seekInput.value = String(Math.min(cur, dur));
+    } else {
+      seekInput.disabled = true;
+    }
+    timeLabel.textContent = formatTime(cur) + " / " + formatTime(dur);
+  }
+  seekInput.addEventListener("pointerdown", () => { seeking = true; });
+  seekInput.addEventListener("input", () => {
+    const t = Number(seekInput.value);
+    if (Number.isFinite(t)) {
+      try { video.currentTime = t; } catch {}
+      resetVideo();
+    }
+    updateTransport();
+  });
+  seekInput.addEventListener("change", () => { seeking = false; updateTransport(); });
+  window.addEventListener("pointerup", () => { seeking = false; });
+  loopChk.addEventListener("change", () => { video.loop = loopChk.checked; });
+  video.addEventListener("loadedmetadata", updateTransport);
+  video.addEventListener("durationchange", updateTransport);
+  video.addEventListener("timeupdate", () => { if (!seeking) updateTransport(); });
+  video.addEventListener("ended", () => { playBtn.textContent = "▶ play"; updateTransport(); });
+  let videoBroken = false;
+  let videoAltTried = false;
+  let tainted = false;
+  let videoFramePending = true;
+
+  function promptLoad(text) {
+    msg.hidden = false;
+    msg.textContent = text;
+    startBtn.hidden = false;
+    startBtn.textContent = "choose video";
+    videoBroken = true;
+  }
+  video.addEventListener("loadedmetadata", () => {
+    if (!tainted) { msg.hidden = true; videoBroken = false; }
+    startBtn.textContent = "▶ play bad apple";
+  });
+  video.addEventListener("error", () => {
+    if (!videoAltTried) {
+      videoAltTried = true;
+      video.src = "bad-apple.mp4";
+      video.load();
+      return;
+    }
+    promptLoad("Couldn't load bad-apple.mp4. Serve this folder over HTTP, or choose the video file.");
+  });
+  video.addEventListener("play", () => {
+    startBtn.hidden = true;
+    playBtn.textContent = "❚❚ pause";
+  });
+  video.addEventListener("pause", () => {
+    playBtn.textContent = "▶ play";
+  });
+  function resetVideo() {
+    resetVideoBuffers();
+    videoFramePending = true;
+  }
+  video.addEventListener("seeked", resetVideo);
+  video.addEventListener("timeupdate", () => {
+    if (lastProcessedTime >= 0 && video.currentTime + 0.2 < lastProcessedTime) resetVideoBuffers();
+  });
+  if (typeof video.requestVideoFrameCallback === "function") {
+    const onFrame = () => {
+      videoFramePending = true;
+      video.requestVideoFrameCallback(onFrame);
+    };
+    video.requestVideoFrameCallback(onFrame);
+  }
+  async function togglePlay() {
+    if (videoBroken) { videoFile.click(); return; }
+    if (video.paused) {
+      try { await video.play(); }
+      catch (err) { promptLoad("Video couldn't play. Serve this folder over HTTP or choose the video file."); }
+    } else {
+      video.pause();
+    }
+  }
+  playBtn.addEventListener("click", togglePlay);
+  startBtn.addEventListener("click", togglePlay);
+  restartBtn.addEventListener("click", () => {
+    try { video.currentTime = 0; } catch {}
+    resetVideo();
+    video.play().catch(() => {});
+  });
+  muteBtn.addEventListener("click", () => {
+    video.muted = !video.muted;
+    muteBtn.textContent = video.muted ? "sound: off" : "sound: on";
+  });
+  videoFile.addEventListener("change", () => {
+    const file = videoFile.files && videoFile.files[0];
+    if (!file) return;
+    tainted = false;
+    videoBroken = false;
+    videoAltTried = true;
+    msg.hidden = true;
+    const url = URL.createObjectURL(file);
+    video.srcObject = null;
+    video.src = url;
+    video.load();
+    resetVideo();
+    video.play().catch(() => {});
+  });
+
+  // Controls
+  const particlesInput = document.getElementById("particles");
+  const particlesVal = document.getElementById("particlesVal");
+  const particlesNow = document.getElementById("particlesNow");
+  particlesInput.addEventListener("input", () => {
+    active = Number(particlesInput.value) | 0;
+    particlesVal.textContent = String(active);
+    particlesNow.textContent = String(active);
+  });
+  const resInput = document.getElementById("res");
+  resInput.addEventListener("input", () => { setImpulseRes(parseFloat(resInput.value)); });
+  const strengthInput = document.getElementById("strength");
+  const strengthVal = document.getElementById("strengthVal");
+  strengthInput.addEventListener("input", () => {
+    strength = parseFloat(strengthInput.value);
+    strengthVal.textContent = strength.toFixed(2);
+  });
+  const viscosityInput = document.getElementById("viscosity");
+  const viscosityVal = document.getElementById("viscosityVal");
+  viscosityInput.addEventListener("input", () => {
+    viscosity = parseFloat(viscosityInput.value);
+    viscosityVal.textContent = viscosity.toFixed(2);
+  });
+  const gravityInput = document.getElementById("gravity");
+  const gravityVal = document.getElementById("gravityVal");
+  gravityInput.addEventListener("input", () => {
+    gravity = parseFloat(gravityInput.value);
+    gravityVal.textContent = gravity.toFixed(0);
+  });
+  const clickInput = document.getElementById("clickForce");
+  const clickVal = document.getElementById("clickVal");
+  clickInput.addEventListener("input", () => {
+    clickForce = parseFloat(clickInput.value);
+    clickVal.textContent = clickForce.toFixed(2);
+  });
+  const stirInput = document.getElementById("stirForce");
+  const stirVal = document.getElementById("stirVal");
+  stirInput.addEventListener("input", () => {
+    stirForce = parseFloat(stirInput.value);
+    stirVal.textContent = stirForce.toFixed(2);
+  });
+  const pullInput = document.getElementById("pullForce");
+  const pullVal = document.getElementById("pullVal");
+  pullInput.addEventListener("input", () => {
+    pullForce = parseFloat(pullInput.value);
+    pullVal.textContent = pullForce.toFixed(2);
+  });
+  document.getElementById("mode").addEventListener("change", (ev) => {
+    impulseMode = Number(ev.target.value) | 0;
+  });
+  const simResInput = document.getElementById("simRes");
+  simResInput.addEventListener("input", () => { setSimGrid(parseFloat(simResInput.value)); });
+  const bevelInput = document.getElementById("bevel");
+  const bevelVal = document.getElementById("bevelVal");
+  bevelInput.addEventListener("input", () => {
+    bevelHeight = parseFloat(bevelInput.value);
+    bevelVal.textContent = bevelHeight.toFixed(2) + "×";
+    if (renderer) renderer.setBevel(bevelHeight);
+  });
+  const zBtn = document.getElementById("zBtn");
+  zBtn.addEventListener("click", () => {
+    zMode = zMode === 1 ? 0 : 1;
+    zBtn.setAttribute("aria-pressed", String(zMode === 1));
+    zBtn.textContent = zMode === 1 ? "impulses: in/out z" : "impulses: up/down";
+    zmap.fill(0, 0, MAX_CELLS);
+  });
+
+  function processVideoFrame() {
+    if (tainted || !ictx || video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) return;
+    try {
+      const vw = video.videoWidth, vh = video.videoHeight;
+      const targetAspect = igw / igh;
+      let sx = 0, sy = 0, sw = vw, sh = vh;
+      if (vw / vh > targetAspect) { sw = vh * targetAspect; sx = (vw - sw) / 2; }
+      else { sh = vw / targetAspect; sy = (vh - sh) / 2; }
+      ictx.drawImage(video, sx, sy, sw, sh, 0, 0, igw, igh);
+      const data = ictx.getImageData(0, 0, igw, igh).data;
+      const cells = igw * igh;
+      for (let i = 0; i < cells; i++) {
+        const o = i * 4;
+        luma[i] = Math.round(0.2126 * data[o] + 0.7152 * data[o + 1] + 0.0722 * data[o + 2]);
+      }
+      e.video_impulse(
+        psPtr, active * 4, W, H,
+        lumaPtr, cells,
+        prevPtr, cells,
+        flowxPtr, cells,
+        flowyPtr, cells,
+        zmapPtr, cells,
+        igw, igh, strength, impulseMode, zMode
+      );
+    } catch (err) {
+      if (err && (err.name === "SecurityError" || /tainted/i.test(String(err.message || err)))) {
+        tainted = true;
+        try { video.pause(); } catch {}
+        promptLoad("The browser blocks pixel reads from local file:// video. Serve this folder over HTTP, or choose the video file below.");
+      }
+    }
+  }
+
+  let last = 0, time = 0, frames = 0, ema = 0;
+  const wasmtime = document.getElementById("wasmtime");
+
+  function frame(now) {
+    const rawDt = last === 0 ? 0.016 : (now - last) / 1000;
+    last = now;
+    const dt = Math.min(Math.max(rawDt, 0.0005), 0.022);
+    time += dt;
+
+    if (!video.paused && !video.ended && video.readyState >= 2) {
+      const changed = video.currentTime !== lastProcessedTime;
+      if (changed || videoFramePending) {
+        videoFramePending = false;
+        lastProcessedTime = video.currentTime;
+        processVideoFrame();
+      }
+    }
+
+    const mdx = Math.max(-45, Math.min(45, pdx));
+    const mdy = Math.max(-45, Math.min(45, pdy));
+    pdx = 0; pdy = 0;
+
+    const t0 = performance.now();
+    e.liquid_step(psPtr, active * 4, W, H, dt, mx, my, mdx, mdy, down ? 1 : 0, time, gravity, viscosity, stirForce, pullForce);
+    const surfCells = sgw * sgh;
+    e.liquid_surface(psPtr, active * 4, W, H, fieldPtr, surfCells, tmpPtr, surfCells, sgw, sgh, outPtr, surfCells * 4, zmapPtr, igw * igh, igw, igh, zMode === 1 ? strength * 0.9 : 0.0);
+    const t1 = performance.now();
+    ema = ema === 0 ? (t1 - t0) : ema * 0.92 + (t1 - t0) * 0.08;
+    if (++frames % 20 === 0) {
+      wasmtime.textContent = ema.toFixed(2) + " ms/frame in wasm";
+      const t = video.currentTime;
+      const mm = Math.floor(t / 60);
+      const ss = Math.floor(t % 60);
+      statusEl.textContent = (video.paused ? "paused · " : "playing · ") + mm + ":" + String(ss).padStart(2, "0");
+      updateTransport();
+    }
+
+    if (renderer) renderer.draw(surface);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
