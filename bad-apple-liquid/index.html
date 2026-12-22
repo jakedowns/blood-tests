@@ -68,6 +68,7 @@ p { margin: 0; line-height: 1.5; }
 .lead { max-width: 72ch; color: rgba(var(--ink-rgb),.78); font-size: clamp(12px, 1.4vw, 14px); }
 .stage { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 18px; overflow: hidden; background: var(--stage-bg); box-shadow: var(--stage-shadow); transition: background .25s ease; }
 canvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+.debug-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
 .preview { position: absolute; right: 12px; bottom: 12px; width: clamp(110px, 22%, 200px); aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px; border: 1px solid rgba(255,255,255,.4); box-shadow: var(--preview-shadow); background: #111; pointer-events: none; opacity: .94; }
 .start { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); appearance: none; border: 0; border-radius: 999px; padding: 13px 20px; font: inherit; font-size: 13px; font-weight: 600; letter-spacing: .02em; background: var(--crimson); color: var(--accent-text); cursor: pointer; box-shadow: var(--primary-shadow); transition: background .2s, transform .15s; }
 .start:hover { transform: translate(-50%, -50%) scale(1.03); }
@@ -133,6 +134,7 @@ try {
   </header>
   <div class="stage" id="stage">
     <canvas id="liquid" aria-label="A liquid simulation written in Blood, driven by bad apple"></canvas>
+    <canvas id="debugCanvas" class="debug-canvas" aria-label="Debug view: rolling flow vector field and density heatmap" hidden></canvas>
     <video id="source" class="preview" src="../bad-apple.mp4" playsinline loop muted preload="auto"></video>
     <button class="start" id="startBtn" type="button">▶ play bad apple</button>
     <div class="msg" id="msg" hidden></div>
@@ -149,6 +151,7 @@ try {
     <div class="control-row">
       <button id="renderBtn" class="btn" type="button" title="cycle WebGL2 / Canvas2D / WebGPU">renderer: …</button>
       <button id="zBtn" class="btn" type="button" aria-pressed="false" title="toggle whether light/dark impulses push up/down or modulate the liquid height map">impulses: up/down</button>
+      <button id="debugBtn" class="btn" type="button" aria-pressed="false" title="show the rolling flow vector field and density field as a temperature gradient">debug: off</button>
       <label class="select-wrap">impulses
         <select id="mode">
           <option value="0">light + dark</option>
@@ -250,6 +253,7 @@ try {
   let clickForce = 1.0;
   let impulseMode = 0;
   let zMode = 0;
+  let debugOn = false;
   let igw = 64, igh = 36, resScale = 0.5;
   let sgw = GW, sgh = GH, simScale = 1.0;
   let bevelHeight = 1.0;
@@ -844,7 +848,7 @@ fn fs(@builtin(position) pos: vec4f) -> @location(0) vec4f {
     return kind === "webgpu" ? "WebGPU" : kind === "canvas2d" ? "Canvas2D" : "WebGL2";
   }
   function rendererOrder() {
-    return navigator.gpu ? ["webgl2", "canvas2d", "webgpu"] : ["webgl2", "canvas2d"];
+    return navigator.gpu ? ["webgpu", "webgl2", "canvas2d"] : ["webgl2", "canvas2d"];
   }
   function updateRendererUi() {
     const label = rendererLabel(rendererKind);
@@ -943,16 +947,19 @@ fn fs(@builtin(position) pos: vec4f) -> @location(0) vec4f {
     };
   }
 
-  // Initial renderer selection
-  const force2d = location.hash === "#2d" || new URLSearchParams(location.search).get("renderer") === "2d";
-  if (force2d) {
-    await mountRenderer("canvas2d");
+  // Initial renderer selection: WebGPU first in supporting browsers, then WebGL2, then Canvas2D.
+  const rendererParam = new URLSearchParams(location.search).get("renderer");
+  const forcedKind = (rendererParam === "2d" || location.hash === "#2d") ? "canvas2d"
+    : (rendererParam === "webgpu" || rendererParam === "webgl2" || rendererParam === "canvas2d") ? rendererParam
+    : null;
+  if (forcedKind) {
+    if (!(await mountRenderer(forcedKind))) return fail("That renderer is unavailable in this browser.");
   } else {
-    if (!(await mountRenderer("webgl2"))) {
-      if (!(await mountRenderer("canvas2d"))) {
-        if (!(await mountRenderer("webgpu"))) return fail("This demo needs WebGL2, WebGPU, or Canvas2D.");
-      }
+    const initialOrder = navigator.gpu ? ["webgpu", "webgl2", "canvas2d"] : ["webgl2", "canvas2d"];
+    for (const kind of initialOrder) {
+      if (await mountRenderer(kind)) break;
     }
+    if (!renderer) return fail("This demo needs WebGPU, WebGL2, or Canvas2D.");
   }
   setLook("red");
   applyTheme();
@@ -1192,6 +1199,149 @@ fn fs(@builtin(position) pos: vec4f) -> @location(0) vec4f {
     }
   }
 
+  // Debug overlay: density field as a thermal gradient + rolling flow vector field.
+  const debugBtn = document.getElementById("debugBtn");
+  const debugCanvas = document.getElementById("debugCanvas");
+  const debugCtx = debugCanvas ? debugCanvas.getContext("2d") : null;
+  debugBtn.addEventListener("click", () => {
+    debugOn = !debugOn;
+    debugBtn.textContent = debugOn ? "debug: field" : "debug: off";
+    debugBtn.setAttribute("aria-pressed", String(debugOn));
+    if (debugCanvas) debugCanvas.hidden = !debugOn;
+    if (!debugOn && renderer) renderer.draw(surface);
+  });
+  const THERMAL_STOPS = [
+    [0.00, 8, 12, 38],
+    [0.20, 24, 66, 150],
+    [0.40, 0, 170, 200],
+    [0.55, 70, 220, 120],
+    [0.70, 240, 220, 90],
+    [0.85, 250, 120, 40],
+    [1.00, 255, 255, 240]
+  ];
+  const thermalR = new Uint8Array(256), thermalG = new Uint8Array(256), thermalB = new Uint8Array(256);
+  for (let i = 0; i < 256; i++) {
+    const t = i / 255;
+    let a = THERMAL_STOPS[0], b = THERMAL_STOPS[THERMAL_STOPS.length - 1];
+    for (let s = 0; s < THERMAL_STOPS.length - 1; s++) {
+      if (t >= THERMAL_STOPS[s][0] && t <= THERMAL_STOPS[s + 1][0]) { a = THERMAL_STOPS[s]; b = THERMAL_STOPS[s + 1]; break; }
+    }
+    const span = Math.max(1e-6, b[0] - a[0]);
+    const k = Math.max(0, Math.min(1, (t - a[0]) / span));
+    thermalR[i] = Math.round(a[1] + (b[1] - a[1]) * k);
+    thermalG[i] = Math.round(a[2] + (b[2] - a[2]) * k);
+    thermalB[i] = Math.round(a[3] + (b[3] - a[3]) * k);
+  }
+  const DEBUG_W = 192, DEBUG_H = 108;
+  const debugHeat = document.createElement("canvas");
+  debugHeat.width = DEBUG_W;
+  debugHeat.height = DEBUG_H;
+  const debugHeatCtx = debugHeat.getContext("2d");
+  let debugHeatImg = debugHeatCtx ? debugHeatCtx.createImageData(DEBUG_W, DEBUG_H) : null;
+  function sampleDensity(u, v) {
+    const gx = Math.max(0, Math.min(sgw - 1, u * sgw - 0.5));
+    const gy = Math.max(0, Math.min(sgh - 1, v * sgh - 0.5));
+    const x0 = Math.floor(gx), y0 = Math.floor(gy);
+    const x1 = Math.min(sgw - 1, x0 + 1), y1 = Math.min(sgh - 1, y0 + 1);
+    const tx = gx - x0, ty = gy - y0;
+    const i00 = y0 * sgw + x0, i10 = y0 * sgw + x1, i01 = y1 * sgw + x0, i11 = y1 * sgw + x1;
+    const a = field[i00] * (1 - tx) + field[i10] * tx;
+    const b = field[i01] * (1 - tx) + field[i11] * tx;
+    return a * (1 - ty) + b * ty;
+  }
+  function sampleFlow(u, v) {
+    const gx = Math.max(0, Math.min(igw - 1, u * igw - 0.5));
+    const gy = Math.max(0, Math.min(igh - 1, v * igh - 0.5));
+    const x0 = Math.floor(gx), y0 = Math.floor(gy);
+    const x1 = Math.min(igw - 1, x0 + 1), y1 = Math.min(igh - 1, y0 + 1);
+    const tx = gx - x0, ty = gy - y0;
+    const i00 = y0 * igw + x0, i10 = y0 * igw + x1, i01 = y1 * igw + x0, i11 = y1 * igw + x1;
+    const fx0 = flowx[i00] * (1 - tx) + flowx[i10] * tx;
+    const fx1 = flowx[i01] * (1 - tx) + flowx[i11] * tx;
+    const fy0 = flowy[i00] * (1 - tx) + flowy[i10] * tx;
+    const fy1 = flowy[i01] * (1 - tx) + flowy[i11] * tx;
+    return { x: fx0 * (1 - ty) + fx1 * ty, y: fy0 * (1 - ty) + fy1 * ty };
+  }
+  function drawDebugView() {
+    if (!debugCtx || !debugHeatImg) return;
+    const w = canvas.width, h = canvas.height;
+    if (debugCanvas.width !== w || debugCanvas.height !== h) {
+      debugCanvas.width = w;
+      debugCanvas.height = h;
+    }
+    const data = debugHeatImg.data;
+    for (let y = 0; y < DEBUG_H; y++) {
+      const v = (y + 0.5) / DEBUG_H;
+      for (let x = 0; x < DEBUG_W; x++) {
+        const u = (x + 0.5) / DEBUG_W;
+        const d = sampleDensity(u, v);
+        const ti = Math.max(0, Math.min(255, Math.round(Math.min(1, d * 0.34) * 255)));
+        const o = (y * DEBUG_W + x) * 4;
+        data[o] = thermalR[ti];
+        data[o + 1] = thermalG[ti];
+        data[o + 2] = thermalB[ti];
+        data[o + 3] = 255;
+      }
+    }
+    debugHeatCtx.putImageData(debugHeatImg, 0, 0);
+    debugCtx.setTransform(1, 0, 0, 1, 0, 0);
+    debugCtx.imageSmoothingEnabled = true;
+    debugCtx.imageSmoothingQuality = "high";
+    debugCtx.fillStyle = "#05070d";
+    debugCtx.fillRect(0, 0, w, h);
+    debugCtx.drawImage(debugHeat, 0, 0, w, h);
+
+    const cols = Math.min(30, Math.max(10, Math.round(igw / 3)));
+    const rows = Math.min(18, Math.max(6, Math.round(igh / 3)));
+    const scaleLen = Math.min(w, h) * 0.055;
+    debugCtx.lineCap = "round";
+    debugCtx.lineWidth = Math.max(1, Math.min(2.2, w / 480));
+    for (let gy = 0; gy < rows; gy++) {
+      for (let gx = 0; gx < cols; gx++) {
+        const u = (gx + 0.5) / cols, v = (gy + 0.5) / rows;
+        const f = sampleFlow(u, v);
+        const mag = Math.sqrt(f.x * f.x + f.y * f.y);
+        const px = u * w, py = v * h;
+        debugCtx.fillStyle = "rgba(255,255,255,.16)";
+        debugCtx.fillRect(px - 1, py - 1, 2, 2);
+        if (mag < 0.004) continue;
+        const ux = f.x / mag, uy = f.y / mag;
+        const len = Math.min(1, mag * 2.4) * scaleLen;
+        const ex = px + ux * len, ey = py + uy * len;
+        const ci = Math.min(255, Math.round((0.28 + Math.min(1, mag * 1.9) * 0.72) * 255));
+        const col = "rgb(" + thermalR[ci] + "," + thermalG[ci] + "," + thermalB[ci] + ")";
+        debugCtx.strokeStyle = col;
+        debugCtx.fillStyle = col;
+        debugCtx.beginPath();
+        debugCtx.moveTo(px, py);
+        debugCtx.lineTo(ex, ey);
+        debugCtx.stroke();
+        const hs = Math.max(2.5, len * 0.34);
+        const nx = -uy, ny = ux;
+        debugCtx.beginPath();
+        debugCtx.moveTo(ex, ey);
+        debugCtx.lineTo(ex - ux * hs + nx * hs * 0.55, ey - uy * hs + ny * hs * 0.55);
+        debugCtx.lineTo(ex - ux * hs - nx * hs * 0.55, ey - uy * hs - ny * hs * 0.55);
+        debugCtx.closePath();
+        debugCtx.fill();
+      }
+    }
+    const pad = Math.max(8, Math.round(w * 0.016));
+    const barW = Math.min(180, Math.round(w * 0.24));
+    const barH = Math.max(6, Math.round(h * 0.018));
+    const bx = pad, by = h - pad - barH;
+    for (let i = 0; i < barW; i++) {
+      const li = Math.round((i / Math.max(1, barW - 1)) * 255);
+      debugCtx.fillStyle = "rgb(" + thermalR[li] + "," + thermalG[li] + "," + thermalB[li] + ")";
+      debugCtx.fillRect(bx + i, by, 1, barH);
+    }
+    const fs = Math.max(9, Math.round(h * 0.023));
+    debugCtx.font = fs + "px ui-monospace, monospace";
+    debugCtx.fillStyle = "rgba(255,255,255,.84)";
+    debugCtx.fillText("density  cold → hot", bx, by - 5);
+    debugCtx.fillText("flow " + igw + "×" + igh + " · density " + sgw + "×" + sgh + " · impulses " + (zMode ? "in/out z" : "up/down"), bx, by + barH + fs + 3);
+  }
+
   let last = 0, time = 0, frames = 0, ema = 0;
   const wasmtime = document.getElementById("wasmtime");
   const fpsEl = document.getElementById("fps");
@@ -1287,7 +1437,8 @@ fn fs(@builtin(position) pos: vec4f) -> @location(0) vec4f {
       updateTransport();
     }
 
-    if (renderer) renderer.draw(surface);
+    if (debugOn) drawDebugView();
+    else if (renderer) renderer.draw(surface);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
