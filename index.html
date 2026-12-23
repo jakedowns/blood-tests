@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>blood-tests · directory index</title>
+<style>
+:root { color-scheme: light dark; --paper:#f3eee5; --ink:#171310; --muted:rgba(23,19,16,.62); --crimson:#c8102e; --steel:#465768; --line:rgba(23,19,16,.14); --panel:rgba(255,255,255,.42); }
+@media (prefers-color-scheme: dark) {
+  :root { --paper:#14110f; --ink:#f2ece2; --muted:rgba(242,236,226,.62); --crimson:#ff3348; --steel:#a8bfd4; --line:rgba(242,236,226,.16); --panel:rgba(255,255,255,.055); }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body {
+  background: var(--paper); color: var(--ink);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  display: flex; flex-direction: column; align-items: center;
+  padding: clamp(24px, 6vw, 72px) clamp(16px, 4vw, 40px);
+}
+main { width: min(100%, 900px); display: grid; gap: 22px; }
+.kicker { font-size: 12px; letter-spacing: .16em; text-transform: uppercase; color: var(--crimson); }
+h1 { margin: 0; font-family: Georgia, 'Times New Roman', serif; font-weight: 600; font-size: clamp(38px, 6vw, 68px); line-height: .95; letter-spacing: -.03em; }
+p { margin: 0; line-height: 1.55; color: var(--muted); font-size: 13px; max-width: 68ch; }
+.list { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 14px; }
+.row {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: baseline; gap: 4px 14px;
+  color: inherit; text-decoration: none; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel);
+  transition: transform .15s ease, border-color .15s ease, background .15s ease;
+}
+.row:hover { transform: translateY(-1px); border-color: var(--crimson); }
+.kind { font-size: 11px; color: var(--crimson); }
+.name { font-size: 15px; font-weight: 600; }
+.go { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.desc { grid-column: 1 / -1; margin-top: 4px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.tags { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.tags span { font-size: 10px; letter-spacing: .03em; padding: 3px 7px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); }
+footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 18px; font-size: 11px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 12px; }
+footer a { color: inherit; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="kicker">Blood language · demos</div>
+    <h1>blood-tests</h1>
+    <p>A small directory of experiments built with Blood and compiled to WebAssembly.</p>
+  </header>
+  <section class="list" aria-label="Directory index">
+    <a class="row" href="bad-apple-liquid/index.html">
+      <span class="kind">dir/</span>
+      <span class="name">bad-apple-liquid/</span>
+      <span class="go">open demo →</span>
+      <span class="desc">Particle liquid simulation in Blood/WebAssembly, driven by <code>bad-apple.mp4</code> through rolling density/optical-flow impulses. Video playback, seek, loop, wetness film, height-map impulses, debug field view, theme and renderer switches.</span>
+      <span class="tags"><span>Blood</span><span>WebAssembly</span><span>WebGPU</span><span>WebGL2</span><span>Canvas2D</span></span>
+    </a>
+  </section>
+  <footer>
+    <span>compiled with Blood 0.0.19 → wasm32-unknown-unknown</span>
+    <span><a href="README.md">README</a> · <a href="bad-apple-liquid/main.blood">source</a></span>
+  </footer>
+</main>
+</body>
+</html>

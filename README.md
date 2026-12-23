@@ -2,6 +2,9 @@
 
 Small Blood language demos.
 
+- Directory index (GitHub Pages): https://jakedowns.github.io/blood-tests/
+- bad-apple-liquid demo: https://jakedowns.github.io/blood-tests/bad-apple-liquid/index.html
+
 ## bad-apple-liquid
 
 A particle liquid simulation written in Blood, compiled to WebAssembly, driven by `bad-apple.mp4` through rolling luminance / optical-flow density analysis.
