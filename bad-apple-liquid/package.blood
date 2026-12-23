@@ -2,5 +2,5 @@ Package {
     name: "bad_apple_liquid"
     version: "0.1.0"
     entry: "bad_apple_liquid.main"
-    ffi: Ffi { symbols: ["liquid_*", "video_*"] }
+    ffi: Ffi { symbols: ["liquid_*", "video_*", "wetness_*"] }
 }

@@ -10,7 +10,7 @@ and then to Canvas2D.
 ## Files
 
 - `main.blood` — exports `liquid_init`, `liquid_step`, `liquid_splash`, `liquid_surface`,
-  `video_impulse`, `liquid_root`.
+  `video_impulse`, `wetness_step`, `liquid_root`.
 - `package.blood` — package manifest.
 - `bad_apple.wasm` — built module (embedded base64 in `index.html`).
 - `bad-apple.mp4` — symlink to `../bad-apple.mp4`.
@@ -18,7 +18,9 @@ and then to Canvas2D.
   look (blood red / liquid chrome), theme button (auto / light / dark with prefers-color-scheme auto switching), renderer switch (WebGPU default in supporting browsers, then WebGL2, then Canvas2D fallback), impulse mode
   (light + dark / light / dark), a global up/down vs in/out-z height-map impulse toggle,
   sliders for max particles, impulse resolution, impulse strength, viscosity, gravity, click impulse
-  force, stir force, pull force, sim grid resolution (0.25×–2×) and bevel height (0×–4×).
+  force, stir force, pull force, sim grid resolution (0.25×–2×), bevel height (0×–4×) and wetness decay
+  (0 = never dries). A ping-pong wetness map keeps a thin film under the liquid: density at each cell
+  sets how strongly film is deposited, and the decay rate controls how fast old film evaporates.
 
 ## View
 

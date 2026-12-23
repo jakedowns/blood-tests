@@ -401,6 +401,22 @@ pub fn video_impulse(mut ps: [f32], w: f32, h: f32, luma: [u8], mut prev: [u8], 
     }
 }
 
+/// One wetness-map step: accumulates liquid coverage into a thin film and lets previous
+/// wetness evaporate exponentially (decay_rate = 0 keeps it forever). Ping-pong prev/next in JS.
+@export("wetness_step")
+pub fn wetness_step(field: [f32], prev: [f32], mut next: [f32], gw: u32, gh: u32, dt: f32, decay_rate: f32) {
+    if gw == 0u32 || gh == 0u32 { return }
+    let cells = gw.to_u64() * gh.to_u64()
+    let factor = if decay_rate > 0.0 { std.f32.exp(-decay_rate * dt) } else { 1.0 }
+    for i in 0..cells {
+        // Denser liquid deposits a stronger film; coverage is weighted by local density.
+        let density = std.f32.max(field[i], 0.0)
+        let cov = std.f32.clamp(density * 0.6, 0.0, 1.0)
+        let aged = prev[i] * factor
+        next[i] = std.f32.max(cov, aged)
+    }
+}
+
 @export("liquid_root")
 pub fn liquid_root(flag: u32) -> u32 {
     if flag == MAGIC {
@@ -413,11 +429,14 @@ pub fn liquid_root(flag: u32) -> u32 {
         let flowx: [f32; 1] = [0.0]
         let flowy: [f32; 1] = [0.0]
         let zmap: [f32; 1] = [0.0]
+        let wetprev: [f32; 1] = [0.0]
+        let wetnext: [f32; 1] = [0.0]
         liquid_init(mut ps, 200.0, 200.0, 1u32)
         liquid_step(mut ps, 200.0, 200.0, 0.016, 100.0, 100.0, 0.0, 0.0, 0.0, 0.0, 520.0, 0.08, 1.0, 1.0)
         liquid_splash(mut ps, 100.0, 100.0, 1.0)
         video_impulse(mut ps, 200.0, 200.0, luma, mut prev, mut flowx, mut flowy, mut zmap, 1u32, 1u32, 1.0, 0u32, 0u32)
         liquid_surface(ps, 200.0, 200.0, mut field, mut tmp, 1u32, 1u32, mut out, zmap, 1u32, 1u32, 0.0)
+        wetness_step(field, wetprev, mut wetnext, 1u32, 1u32, 0.016, 1.0)
     }
     MAGIC
 }
