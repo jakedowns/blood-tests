@@ -259,6 +259,7 @@ try {
   const wetTexBytes = new Uint8Array(e.memory.buffer, wetTexPtr, MAX_SURF_CELLS * 4);
   let wetPrev = wetA, wetNext = wetB;
   let wetPrevPtr = wetAPtr, wetNextPtr = wetBPtr;
+  const grainData = new Float32Array(MAXP * 4);
   wetA.fill(0, 0, MAX_SURF_CELLS);
   wetB.fill(0, 0, MAX_SURF_CELLS);
   wetTexBytes.fill(0, 0, MAX_SURF_CELLS * 4);
@@ -336,6 +337,25 @@ float hash21(vec2 p) {
   return fract(p.x * p.y);
 }
 
+float shine(vec3 r, vec3 center, vec3 spread) {
+  vec3 d = (r - center) / spread;
+  return exp(-dot(d, d));
+}
+
+vec4 lightBlood(vec3 n, vec3 paper) {
+  vec3 r = 2.0 * n * n.z - vec3(0.0, 0.0, 1.0);
+  float sun = max(0.0, dot(n, vec3(-0.56, -0.77, 0.30)));
+  float rim = pow(1.0 - clamp(n.z, 0.0, 1.0), 2.0);
+  float ruby = 0.43 + 0.48 * sun * sun + 0.45 * pow(max(0.0, dot(n.xy, vec2(0.36, 0.91))), 3.0) + 0.31 * rim;
+  float spec = 1.28 * shine(r, vec3(-0.41, -0.78, 0.47), vec3(0.38, 0.109, 0.6))
+             + 0.42 * shine(r, vec3(-0.46, -0.76, 0.54), vec3(0.68, 0.29, 0.82))
+             + 0.91 * shine(r, vec3(-0.88, -0.18, -0.17), vec3(0.095, 0.31, 0.70))
+             + 0.64 * shine(r, vec3(0.62, 0.63, -0.44), vec3(0.31, 0.11, 0.65))
+             + rim * sun * 1.4;
+  vec3 red = vec3(0.97, 0.037, 0.114) * (0.65 + 0.35 * ruby);
+  return vec4(mix(red, paper, smoothstep(0.07, 1.0, spec)), 0.1 + 0.87 * ruby + 0.42 * spec);
+}
+
 void main() {
   vec2 px = vec2(gl_FragCoord.x, resolution.y - gl_FragCoord.y);
   vec2 uv = px / resolution;
@@ -365,15 +385,11 @@ void main() {
   raw.xy *= bevel;
   vec3 n = normalize(raw);
   vec3 V = vec3(0.0, 0.0, 1.0);
-  vec3 L = normalize(vec3(-0.46, -0.72, 0.52));
-  float diff = max(dot(n, L), 0.0);
-  vec3 R = reflect(-L, n);
-  float spec = pow(max(dot(R, V), 0.0), 46.0);
-  float sheen = pow(max(dot(R, V), 0.0), 8.0);
-  float rim = pow(1.0 - clamp(n.z, 0.0, 1.0), 2.2);
-
-  vec3 ink;
   if (look == 1) {
+    vec3 L = normalize(vec3(-0.46, -0.72, 0.52));
+    vec3 R = reflect(-L, n);
+    float spec = pow(max(dot(R, V), 0.0), 46.0);
+    float sheen = pow(max(dot(R, V), 0.0), 8.0);
     vec3 refl = reflect(-V, n);
     vec2 q = uv * 2.0 - 1.0;
     vec2 dir = q * vec2(0.85, 1.05) + refl.xy * 1.05;
@@ -391,19 +407,13 @@ void main() {
     chrome += vec3(0.55, 0.75, 0.96) * fres * 0.46;
     chrome += vec3(1.0) * (spec * 1.5 + sheen * 0.42);
     chrome = mix(chrome * vec3(0.84, 0.92, 1.0), vec3(1.0), 0.22 * spec);
-    ink = chrome;
-  } else {
-    vec3 deep = vec3(0.32, 0.008, 0.045);
-    vec3 mid = vec3(0.82, 0.03, 0.10);
-    vec3 hot = vec3(1.0, 0.36, 0.28);
-    ink = mix(deep, mid, clamp(diff * 0.75 + 0.32, 0.0, 1.0));
-    ink = mix(ink, hot, clamp(rim * 0.55 + sheen * 0.30, 0.0, 1.0));
-    ink *= 0.88 + 0.28 * s.a;
-    ink *= 1.04 - 0.26 * clamp(uv.y * 0.9 + 0.1, 0.0, 1.0);
-    ink += vec3(1.0, 0.94, 0.86) * (spec * 1.1 + sheen * 0.12);
+    color = vec4(mix(paper, chrome, wet), 1.0);
+    return;
   }
-
-  color = vec4(mix(paper, ink, wet), 1.0);
+  vec4 lit = lightBlood(n, paper);
+  float gloss = smoothstep(0.735, 1.16, lit.a);
+  float fill = mix(min(1.0, lit.a * lit.a), 0.012 + 0.988 * gloss * gloss, smoothstep(0.19, 0.88, s.a));
+  color = vec4(paper * (1.0 - wet) + lit.rgb * (wet * fill), 1.0);
 }`;
 
   const WGSL = `
@@ -434,6 +444,25 @@ fn hash21(p: vec2f) -> f32 {
   return fract(q.x * q.y);
 }
 
+fn shine(r: vec3f, center: vec3f, spread: vec3f) -> f32 {
+  let d = (r - center) / spread;
+  return exp(-dot(d, d));
+}
+
+fn lightBlood(n: vec3f, paper: vec3f) -> vec4f {
+  let r = 2.0 * n * n.z - vec3f(0.0, 0.0, 1.0);
+  let sun = max(0.0, dot(n, vec3f(-0.56, -0.77, 0.30)));
+  let rim = pow(1.0 - clamp(n.z, 0.0, 1.0), 2.0);
+  let ruby = 0.43 + 0.48 * sun * sun + 0.45 * pow(max(0.0, dot(n.xy, vec2f(0.36, 0.91))), 3.0) + 0.31 * rim;
+  let spec = 1.28 * shine(r, vec3f(-0.41, -0.78, 0.47), vec3f(0.38, 0.109, 0.6))
+           + 0.42 * shine(r, vec3f(-0.46, -0.76, 0.54), vec3f(0.68, 0.29, 0.82))
+           + 0.91 * shine(r, vec3f(-0.88, -0.18, -0.17), vec3f(0.095, 0.31, 0.70))
+           + 0.64 * shine(r, vec3f(0.62, 0.63, -0.44), vec3f(0.31, 0.11, 0.65))
+           + rim * sun * 1.4;
+  let red = vec3f(0.97, 0.037, 0.114) * (0.65 + 0.35 * ruby);
+  return vec4f(mix(red, paper, smoothstep(0.07, 1.0, spec)), 0.1 + 0.87 * ruby + 0.42 * spec);
+}
+
 @fragment
 fn fs(@builtin(position) pos: vec4f) -> @location(0) vec4f {
   let resolution = u.resolution;
@@ -461,14 +490,11 @@ fn fs(@builtin(position) pos: vec4f) -> @location(0) vec4f {
   raw = vec3f(raw.x * u.bevel, raw.y * u.bevel, raw.z);
   let n = normalize(raw);
   let V = vec3f(0.0, 0.0, 1.0);
-  let L = normalize(vec3f(-0.46, -0.72, 0.52));
-  let diff = max(dot(n, L), 0.0);
-  let R = reflect(-L, n);
-  let spec = pow(max(dot(R, V), 0.0), 46.0);
-  let sheen = pow(max(dot(R, V), 0.0), 8.0);
-  let rim = pow(1.0 - clamp(n.z, 0.0, 1.0), 2.2);
-  var ink: vec3f;
   if (u.look > 0.5) {
+    let L = normalize(vec3f(-0.46, -0.72, 0.52));
+    let R = reflect(-L, n);
+    let spec = pow(max(dot(R, V), 0.0), 46.0);
+    let sheen = pow(max(dot(R, V), 0.0), 8.0);
     let refl = reflect(-V, n);
     let q = uv * 2.0 - 1.0;
     let dir = q * vec2f(0.85, 1.05) + refl.xy * 1.05;
@@ -486,20 +512,165 @@ fn fs(@builtin(position) pos: vec4f) -> @location(0) vec4f {
     chrome += vec3f(0.55, 0.75, 0.96) * fres * 0.46;
     chrome += vec3f(1.0) * (spec * 1.5 + sheen * 0.42);
     chrome = mix(chrome * vec3f(0.84, 0.92, 1.0), vec3f(1.0), 0.22 * spec);
-    ink = chrome;
-  } else {
-    let deep = vec3f(0.32, 0.008, 0.045);
-    let mid = vec3f(0.82, 0.03, 0.10);
-    let hot = vec3f(1.0, 0.36, 0.28);
-    ink = mix(deep, mid, clamp(diff * 0.75 + 0.32, 0.0, 1.0));
-    ink = mix(ink, hot, clamp(rim * 0.55 + sheen * 0.30, 0.0, 1.0));
-    ink *= 0.88 + 0.28 * s.a;
-    ink *= 1.04 - 0.26 * clamp(uv.y * 0.9 + 0.1, 0.0, 1.0);
-    ink += vec3f(1.0, 0.94, 0.86) * (spec * 1.1 + sheen * 0.12);
+    return vec4f(mix(paper, chrome, wet), 1.0);
   }
-  return vec4f(mix(paper, ink, wet), 1.0);
+  let lit = lightBlood(n, paper);
+  let gloss = smoothstep(0.735, 1.16, lit.a);
+  let fill = mix(min(1.0, lit.a * lit.a), 0.012 + 0.988 * gloss * gloss, smoothstep(0.19, 0.88, s.a));
+  return vec4f(paper * (1.0 - wet) + lit.rgb * (wet * fill), 1.0);
 }`;
 
+  const VERT_GRAIN = `#version 300 es
+precision highp float;
+uniform sampler2D surface;
+uniform vec2 resolution;
+uniform int look;
+uniform float bevel;
+layout(location=0) in vec4 grain;
+flat out vec3 vMark;
+flat out vec2 vStretch;
+flat out vec4 vInk;
+flat out float vRound;
+
+void main() {
+  vec2 uv = grain.xy;
+  vec4 s = texture(surface, uv);
+  float wet = smoothstep(0.035, 0.32, s.a);
+  if (wet <= 0.0) {
+    gl_Position = vec4(2.0, 2.0, 0.0, 1.0);
+    gl_PointSize = 0.0;
+    vInk = vec4(0.0);
+    vMark = vec3(0.0);
+    vStretch = vec2(0.0);
+    vRound = 0.0;
+    return;
+  }
+  vec3 raw = s.rgb * 2.0 - 1.0;
+  raw.xy *= bevel;
+  vec3 n = normalize(raw);
+  float sun = max(0.0, dot(n, vec3(-0.56, -0.77, 0.30)));
+  float rim = pow(1.0 - clamp(n.z, 0.0, 1.0), 2.0);
+  float ruby = 0.43 + 0.48 * sun * sun + 0.45 * pow(max(0.0, dot(n.xy, vec2(0.36, 0.91))), 3.0) + 0.31 * rim;
+  float id = float(gl_VertexID);
+  vec3 p = fract(id * vec3(0.1031, 0.1030, 0.0973));
+  p += dot(p, p.yzx + 33.33);
+  float noise = fract((p.x + p.y) * p.z);
+  float glint = smoothstep(0.96, 1.0, noise);
+  vec3 paper = vec3(0.97, 0.951, 0.912);
+  vec3 base;
+  if (look == 1) {
+    base = mix(vec3(0.42, 0.52, 0.65), vec3(0.92, 0.97, 1.0), clamp(sun + 0.25, 0.0, 1.0));
+  } else {
+    vec3 red = vec3(0.97, 0.037, 0.114) * (0.65 + 0.35 * ruby);
+    base = mix(red, paper, smoothstep(0.07, 1.0, 0.55 + 0.45 * sun));
+  }
+  vInk = vec4(mix(base, paper, 0.15 * glint), 1.0) * wet;
+  float side = clamp((0.9 + 1.4 * wet + 0.6 * (noise - 0.5)) * (resolution.y / 720.0), 0.8, 3.0);
+  vMark = vec3(uv * resolution, side);
+  vec2 v = grain.zw * 0.02;
+  vStretch = vec2(v.x * v.x - v.y * v.y, 2.0 * v.x * v.y) * (0.24 / (12.0 + dot(v, v)));
+  vRound = look == 1 ? 1.0 : 0.0;
+  gl_Position = vec4(uv * vec2(2.0, -2.0) + vec2(-1.0, 1.0), 0.0, 1.0);
+  gl_PointSize = ceil(1.5 * side) + 1.5;
+}`;
+
+  const FRAG_GRAIN = `#version 300 es
+precision highp float;
+uniform vec2 resolution;
+flat in vec3 vMark;
+flat in vec2 vStretch;
+flat in vec4 vInk;
+flat in float vRound;
+out vec4 color;
+
+float square(vec2 distance, float side) {
+  vec2 a = clamp(0.5 * side - distance + 0.5, 0.0, min(1.0, side));
+  return a.x * a.y;
+}
+
+void main() {
+  vec2 px = vec2(gl_FragCoord.x, resolution.y - gl_FragCoord.y);
+  vec2 d = px - vMark.xy;
+  d -= mat2(vStretch.x, vStretch.y, vStretch.y, -vStretch.x) * d;
+  float shape = vRound > 0.5 ? clamp(0.58 * vMark.z - length(d) + 0.5, 0.0, min(1.0, vMark.z)) : square(abs(d), vMark.z);
+  color = vInk * shape;
+}`;
+
+  const GRAIN_WGSL = `
+struct GrainU {
+  resolution: vec2f,
+  look: f32,
+  dark: f32,
+  bevel: f32,
+};
+@group(0) @binding(0) var grainSurface: texture_2d<f32>;
+@group(0) @binding(1) var grainSamp: sampler;
+@group(0) @binding(2) var<uniform> gu: GrainU;
+
+struct GrainOut {
+  @builtin(position) pos: vec4f,
+  @location(0) local: vec2f,
+  @location(1) ink: vec4f,
+  @location(2) isRound: f32,
+};
+
+@vertex
+fn vsGrain(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32, @location(0) grain: vec4f) -> GrainOut {
+  var out: GrainOut;
+  let uv = grain.xy;
+  let s = textureSampleLevel(grainSurface, grainSamp, uv, 0.0);
+  let wet = smoothstep(0.035, 0.32, s.a);
+  if (wet <= 0.0) {
+    out.pos = vec4f(2.0, 2.0, 0.0, 1.0);
+    out.local = vec2f(0.0);
+    out.ink = vec4f(0.0);
+    out.isRound = 0.0;
+    return out;
+  }
+  var raw = s.rgb * 2.0 - 1.0;
+  raw = vec3f(raw.x * gu.bevel, raw.y * gu.bevel, raw.z);
+  let n = normalize(raw);
+  let sun = max(0.0, dot(n, vec3f(-0.56, -0.77, 0.30)));
+  let rim = pow(1.0 - clamp(n.z, 0.0, 1.0), 2.0);
+  let ruby = 0.43 + 0.48 * sun * sun + 0.45 * pow(max(0.0, dot(n.xy, vec2f(0.36, 0.91))), 3.0) + 0.31 * rim;
+  var seed = fract(vec3f(f32(ii) * 0.1031, f32(ii) * 0.1030, f32(ii) * 0.0973));
+  seed = seed + vec3f(dot(seed, seed.yzx + vec3f(33.33)));
+  let noise = fract((seed.x + seed.y) * seed.z);
+  let glint = smoothstep(0.96, 1.0, noise);
+  let paper = vec3f(0.97, 0.951, 0.912);
+  var base: vec3f;
+  if (gu.look > 0.5) {
+    base = mix(vec3f(0.42, 0.52, 0.65), vec3f(0.92, 0.97, 1.0), clamp(sun + 0.25, 0.0, 1.0));
+  } else {
+    let red = vec3f(0.97, 0.037, 0.114) * (0.65 + 0.35 * ruby);
+    base = mix(red, paper, smoothstep(0.07, 1.0, 0.55 + 0.45 * sun));
+  }
+  let ink = vec4f(mix(base, paper, 0.15 * glint), 1.0) * wet;
+  let side = clamp((0.9 + 1.4 * wet + 0.6 * (noise - 0.5)) * (gu.resolution.y / 720.0), 0.8, 3.0);
+  var corners = array<vec2f, 6>(vec2f(-1.0, -1.0), vec2f(1.0, -1.0), vec2f(-1.0, 1.0), vec2f(-1.0, 1.0), vec2f(1.0, -1.0), vec2f(1.0, 1.0));
+  let corner = corners[vi];
+  let v = grain.zw * 0.02;
+  let st = vec2f(v.x * v.x - v.y * v.y, 2.0 * v.x * v.y) * (0.24 / (12.0 + dot(v, v)));
+  let off = vec2f(corner.x + st.x * corner.x + st.y * corner.y, corner.y + st.y * corner.x - st.x * corner.y);
+  let halfPx = side * 0.5 + 0.75;
+  let pixel = uv * gu.resolution + off * halfPx;
+  let clip = vec2f(pixel.x / gu.resolution.x * 2.0 - 1.0, 1.0 - pixel.y / gu.resolution.y * 2.0);
+  out.pos = vec4f(clip, 0.0, 1.0);
+  out.local = corner;
+  out.ink = ink;
+  out.isRound = select(0.0, 1.0, gu.look > 0.5);
+  return out;
+}
+
+@fragment
+fn fsGrain(in: GrainOut) -> @location(0) vec4f {
+  let d = abs(in.local);
+  let sq = 1.0 - smoothstep(0.55, 1.0, max(d.x, d.y));
+  let rd = 1.0 - smoothstep(0.65, 1.0, length(in.local));
+  let shape = mix(sq, rd, in.isRound);
+  let a = in.ink.a * shape;
+  return vec4f(in.ink.rgb * a, a);
+}`;
   function setupWebGL2(candidate) {
     let gl;
     try {
@@ -532,6 +703,27 @@ fn fs(@builtin(position) pos: vec4f) -> @location(0) vec4f {
       return null;
     }
     gl.useProgram(prog);
+    const gvs = compile(gl.VERTEX_SHADER, VERT_GRAIN);
+    const gfs = compile(gl.FRAGMENT_SHADER, FRAG_GRAIN);
+    if (!gvs || !gfs) return null;
+    const grainProg = gl.createProgram();
+    if (!grainProg) return null;
+    gl.attachShader(grainProg, gvs);
+    gl.attachShader(grainProg, gfs);
+    gl.linkProgram(grainProg);
+    gl.deleteShader(gvs);
+    gl.deleteShader(gfs);
+    if (!gl.getProgramParameter(grainProg, gl.LINK_STATUS)) {
+      try { gl.deleteProgram(grainProg); } catch {}
+      return null;
+    }
+    const grainRes = gl.getUniformLocation(grainProg, "resolution");
+    const grainLook = gl.getUniformLocation(grainProg, "look");
+    const grainBevel = gl.getUniformLocation(grainProg, "bevel");
+    const grainSurface = gl.getUniformLocation(grainProg, "surface");
+    const grainBuf = gl.createBuffer();
+    let lookValue = 0;
+    let bevelValue = 1.0;
     let gridW = GW, gridH = GH;
     let tex = null, wetTex = null;
     gl.activeTexture(gl.TEXTURE0);
@@ -572,6 +764,7 @@ fn fs(@builtin(position) pos: vec4f) -> @location(0) vec4f {
         gl.uniform2f(uRes, candidate.width, candidate.height);
       },
       setLook(look) {
+        lookValue = look;
         gl.useProgram(prog);
         gl.uniform1i(uLook, look);
       },
@@ -580,6 +773,7 @@ fn fs(@builtin(position) pos: vec4f) -> @location(0) vec4f {
         gl.uniform1f(uDark, dark ? 1.0 : 0.0);
       },
       setBevel(v) {
+        bevelValue = v;
         gl.useProgram(prog);
         gl.uniform1f(uBevel, v);
       },
@@ -588,8 +782,10 @@ fn fs(@builtin(position) pos: vec4f) -> @location(0) vec4f {
         gl.useProgram(prog);
         resizeTexture(w, h);
       },
-      draw(surfaceBytes, wetBytes) {
+      draw(surfaceBytes, wetBytes, grainDataArr, grainCount) {
         gl.viewport(0, 0, candidate.width, candidate.height);
+        gl.useProgram(prog);
+        gl.disable(gl.BLEND);
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, tex);
         gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gridW, gridH, gl.RGBA, gl.UNSIGNED_BYTE, surfaceBytes);
@@ -597,6 +793,25 @@ fn fs(@builtin(position) pos: vec4f) -> @location(0) vec4f {
         gl.bindTexture(gl.TEXTURE_2D, wetTex);
         gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gridW, gridH, gl.RGBA, gl.UNSIGNED_BYTE, wetBytes);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
+        if (grainDataArr && grainCount > 0) {
+          gl.enable(gl.BLEND);
+          gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+          gl.useProgram(grainProg);
+          gl.uniform2f(grainRes, candidate.width, candidate.height);
+          gl.uniform1i(grainLook, lookValue);
+          gl.uniform1f(grainBevel, bevelValue);
+          gl.uniform1i(grainSurface, 0);
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, tex);
+          gl.bindBuffer(gl.ARRAY_BUFFER, grainBuf);
+          gl.bufferData(gl.ARRAY_BUFFER, grainDataArr, gl.DYNAMIC_DRAW);
+          gl.enableVertexAttribArray(0);
+          gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 16, 0);
+          gl.drawArrays(gl.POINTS, 0, grainCount);
+          gl.disableVertexAttribArray(0);
+          gl.disable(gl.BLEND);
+          gl.useProgram(prog);
+        }
       }
     };
   }
@@ -664,7 +879,7 @@ fn fs(@builtin(position) pos: vec4f) -> @location(0) vec4f {
         img = octx.createImageData(w, h);
         data = img.data;
       },
-      draw(surfaceBytes, wetBytes) {
+      draw(surfaceBytes, wetBytes, grainDataArr, grainCount) {
         const n = gridW * gridH;
         for (let i = 0; i < n; i++) {
           const o = i * 4;
@@ -775,6 +990,41 @@ fn fs(@builtin(position) pos: vec4f) -> @location(0) vec4f {
         ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality = "high";
         ctx.drawImage(off, 0, 0, w, h);
+        if (grainDataArr && grainCount > 0) {
+          ctx.save();
+          ctx.globalCompositeOperation = "lighter";
+          for (let i = 0; i < grainCount; i++) {
+            const b = i * 4;
+            const u = grainDataArr[b], v = grainDataArr[b + 1];
+            const cx = Math.max(0, Math.min(gridW - 1, Math.floor(u * gridW)));
+            const cy = Math.max(0, Math.min(gridH - 1, Math.floor(v * gridH)));
+            const a = surfaceBytes[4 * (cy * gridW + cx) + 3] / 255;
+            if (a <= 0.01) continue;
+            const wet = sstep(0.035, 0.32, a);
+            if (wet <= 0.001) continue;
+            let seed = (i * 2654435761) >>> 0;
+            seed = (seed ^ (seed >>> 15)) >>> 0;
+            seed = Math.imul(seed, 2246822519) >>> 0;
+            const noise = (seed & 255) / 255;
+            const glint = sstep(0.96, 1.0, noise);
+            const side = Math.max(1.2, Math.min(4.5, (0.9 + 1.4 * wet + 0.6 * (noise - 0.5)) * (candidate.height / 720)));
+            const px = u * w, py = v * h;
+            const sp = Math.hypot(grainDataArr[b + 2], grainDataArr[b + 3]) / 1600;
+            const stretch = 1 + Math.min(0.5, sp);
+            ctx.globalAlpha = Math.min(1, wet * (0.55 + 0.45 * glint));
+            ctx.fillStyle = lookMode === 1
+              ? (glint > 0.5 ? "rgb(250,252,255)" : "rgb(185,215,245)")
+              : (glint > 0.5 ? "rgb(255,244,232)" : "rgb(255,150,138)");
+            if (lookMode === 1) {
+              ctx.beginPath();
+              ctx.arc(px, py, side * 0.55, 0, Math.PI * 2);
+              ctx.fill();
+            } else {
+              ctx.fillRect(px - side * stretch, py - side * 0.5, side * 2 * stretch, side);
+            }
+          }
+          ctx.restore();
+        }
       }
     };
   }
@@ -794,6 +1044,11 @@ fn fs(@builtin(position) pos: vec4f) -> @location(0) vec4f {
         const info = await module.getCompilationInfo();
         if (info && info.messages && info.messages.some(m => m.type === "error")) return null;
       }
+      const grainModule = device.createShaderModule({ code: GRAIN_WGSL });
+      if (typeof grainModule.getCompilationInfo === "function") {
+        const ginfo = await grainModule.getCompilationInfo();
+        if (ginfo && ginfo.messages && ginfo.messages.some(m => m.type === "error")) return null;
+      }
       device.pushErrorScope("validation");
       const pipeline = device.createRenderPipeline({
         layout: "auto",
@@ -801,6 +1056,27 @@ fn fs(@builtin(position) pos: vec4f) -> @location(0) vec4f {
         fragment: { module, entryPoint: "fs", targets: [{ format }] },
         primitive: { topology: "triangle-list" }
       });
+      const grainPipeline = device.createRenderPipeline({
+        layout: "auto",
+        vertex: {
+          module: grainModule,
+          entryPoint: "vsGrain",
+          buffers: [{ arrayStride: 16, stepMode: "instance", attributes: [{ shaderLocation: 0, offset: 0, format: "float32x4" }] }]
+        },
+        fragment: {
+          module: grainModule,
+          entryPoint: "fsGrain",
+          targets: [{
+            format,
+            blend: {
+              color: { srcFactor: "one", dstFactor: "one-minus-src-alpha", operation: "add" },
+              alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha", operation: "add" }
+            }
+          }]
+        },
+        primitive: { topology: "triangle-list" }
+      });
+      const grainBuffer = device.createBuffer({ size: MAXP * 16, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
       const sampler = device.createSampler({ magFilter: "linear", minFilter: "linear" });
       const uniformBuffer = device.createBuffer({ size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
       const uniformData = new Float32Array(8);
@@ -811,6 +1087,7 @@ fn fs(@builtin(position) pos: vec4f) -> @location(0) vec4f {
       let texture = null;
       let wetTexture = null;
       let bindGroup = null;
+      let grainBindGroup = null;
       const bindLayout = pipeline.getBindGroupLayout(0);
       function rebuildTarget(w, h) {
         if (texture) { try { texture.destroy(); } catch {} }
@@ -833,6 +1110,14 @@ fn fs(@builtin(position) pos: vec4f) -> @location(0) vec4f {
             { binding: 1, resource: sampler },
             { binding: 2, resource: { buffer: uniformBuffer } },
             { binding: 3, resource: wetTexture.createView() }
+          ]
+        });
+        grainBindGroup = device.createBindGroup({
+          layout: grainPipeline.getBindGroupLayout(0),
+          entries: [
+            { binding: 0, resource: texture.createView() },
+            { binding: 1, resource: sampler },
+            { binding: 2, resource: { buffer: uniformBuffer } }
           ]
         });
       }
@@ -869,7 +1154,7 @@ fn fs(@builtin(position) pos: vec4f) -> @location(0) vec4f {
           if (w === gridW && h === gridH) return;
           rebuildTarget(w, h);
         },
-        draw(surfaceBytes, wetBytes) {
+        draw(surfaceBytes, wetBytes, grainDataArr, grainCount) {
           device.queue.writeTexture(
             { texture },
             surfaceBytes,
@@ -882,6 +1167,7 @@ fn fs(@builtin(position) pos: vec4f) -> @location(0) vec4f {
             { bytesPerRow: gridW * 4, rowsPerImage: gridH },
             { width: gridW, height: gridH, depthOrArrayLayers: 1 }
           );
+          if (grainDataArr && grainCount > 0) device.queue.writeBuffer(grainBuffer, 0, grainDataArr);
           const encoder = device.createCommandEncoder();
           const pass = encoder.beginRenderPass({
             colorAttachments: [{
@@ -894,6 +1180,12 @@ fn fs(@builtin(position) pos: vec4f) -> @location(0) vec4f {
           pass.setPipeline(pipeline);
           pass.setBindGroup(0, bindGroup);
           pass.draw(3);
+          if (grainDataArr && grainCount > 0) {
+            pass.setPipeline(grainPipeline);
+            pass.setVertexBuffer(0, grainBuffer);
+            pass.setBindGroup(0, grainBindGroup);
+            pass.draw(6, Math.min(grainCount, MAXP));
+          }
           pass.end();
           device.queue.submit([encoder.finish()]);
         }
@@ -1318,7 +1610,7 @@ fn fs(@builtin(position) pos: vec4f) -> @location(0) vec4f {
     debugBtn.textContent = debugOn ? "debug: field" : "debug: off";
     debugBtn.setAttribute("aria-pressed", String(debugOn));
     if (debugCanvas) debugCanvas.hidden = !debugOn;
-    if (!debugOn && renderer) renderer.draw(surface, wetTexBytes);
+    if (!debugOn && renderer) renderer.draw(surface, wetTexBytes, grainData, active);
   });
   const THERMAL_STOPS = [
     [0.00, 8, 12, 38],
@@ -1505,6 +1797,16 @@ fn fs(@builtin(position) pos: vec4f) -> @location(0) vec4f {
     graphCtx.stroke();
   }
 
+  function prepareGrains() {
+    for (let i = 0; i < active; i++) {
+      const b = i * 4;
+      grainData[b] = ps[b] / W;
+      grainData[b + 1] = ps[b + 1] / H;
+      grainData[b + 2] = ps[b + 2];
+      grainData[b + 3] = ps[b + 3];
+    }
+  }
+
   function frame(now) {
     const rawDt = last === 0 ? 0.016 : (now - last) / 1000;
     last = now;
@@ -1562,8 +1864,9 @@ fn fs(@builtin(position) pos: vec4f) -> @location(0) vec4f {
       updateTransport();
     }
 
+    prepareGrains();
     if (debugOn) drawDebugView();
-    else if (renderer) renderer.draw(surface, wetTexBytes);
+    else if (renderer) renderer.draw(surface, wetTexBytes, grainData, active);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
